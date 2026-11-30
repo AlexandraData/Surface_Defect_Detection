@@ -1,0 +1,5 @@
+train: ../data/raw/NEU-DET/train/images
+val: ../data/raw/NEU-DET/valid/images
+test: ../data/raw/NEU-DET/test/images
+nc: 6
+names: [crazing, inclusion, patches, pitted_surface, rolled-in_scale, scratches]

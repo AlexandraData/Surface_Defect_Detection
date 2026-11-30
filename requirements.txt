@@ -1,0 +1,19 @@
+# ML pipeline (src/)
+ultralytics
+opencv-python
+pandas
+matplotlib
+jupyter
+
+# Serving
+fastapi
+uvicorn[standard]
+python-multipart
+
+# AI summary and chat (backend/ai.py); also needs ANTHROPIC_API_KEY in .env
+anthropic
+python-dotenv
+sqlalchemy
+
+# MCP server (mcp_server/)
+mcp>=2,<3

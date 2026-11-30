@@ -1,0 +1,68 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;padding:26px 28px 0}
+.drop{border:2px dashed #C5CBD3;background:#fff;border-radius:14px;height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.drop .ic{width:56px;height:56px;border-radius:14px;background:#EEF0F3;display:grid;place-items:center;margin-bottom:4px}
+.drop h2{font-size:19px;font-weight:650}
+.drop p{color:var(--mute);font-size:13px}
+.how{padding:22px 22px 18px}
+.step{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;padding:12px 0}
+.step+.step{border-top:1px solid #F0F1F3}
+.sn{width:34px;height:34px;border-radius:9px;background:var(--steel);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.step b{font-size:14px}.step p{color:var(--ink2);font-size:12.5px;margin-top:3px;line-height:1.45}
+.ex{padding:24px 28px 0}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:12px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tile .im{height:150px;overflow:hidden;position:relative}
+.tile .lab{padding:10px 12px 12px}
+.tile .lab b{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.tile .lab small{display:block;color:var(--mute);font-size:11.5px;margin-top:4px;line-height:1.4}
+.rec{font-family:var(--mono);font-size:11px;padding:2px 6px;border-radius:4px;background:#F0F1F3;color:var(--ink2);margin-left:auto}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr) 1.3fr;gap:14px;padding:22px 28px 0}
+.k{padding:16px 18px}.k .v{font-family:var(--mono);font-size:24px;font-weight:600;margin:6px 0 2px}.k small{color:var(--mute);font-size:12px}
+.k.link{display:flex;flex-direction:column;justify-content:center;background:var(--steel);color:#fff;border-color:var(--steel)}
+.k.link small{color:#AEB6C0}
+</style></head><body>
+<div class="top">
+  <div class="brand"><div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 15l3-4 3 3 4-6"/></svg></div>
+  <div><b>Surface Defect Detection</b><small>YOLO11s · NEU-DET steel surfaces</small></div></div>
+  <div class="nav"><a class="on">Inspect</a><a>Ask AI</a><a>Model &amp; data</a></div>
+  <div class="status"><span class="pill"><span class="dot" style="background:var(--ok)"></span>Model ready · GPU</span></div>
+</div>
+
+<div class="hero">
+  <div class="drop">
+    <div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3B4450" stroke-width="1.8"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></div>
+    <h2>Drop a steel surface image</h2>
+    <p>or <u style="color:var(--ink);font-weight:600">browse your files</u> · JPEG, PNG or BMP, up to 5 MB</p>
+    <p style="font-size:12px;margin-top:6px">Grayscale close-ups work best (the model was trained on 200×200 px NEU-DET images)</p>
+  </div>
+  <div class="card how">
+    <div class="h">How it works</div>
+    <div class="step"><span class="sn">1</span><div><b>Upload a surface image</b><p>Or pick one of the six examples below.</p></div></div>
+    <div class="step"><span class="sn">2</span><div><b>YOLO11 finds defects</b><p>Each defect gets a box, a type and a confidence score, in about 50 ms on GPU.</p></div></div>
+    <div class="step"><span class="sn">3</span><div><b>Review and ask</b><p>Adjust the confidence cut-off, then ask Claude to explain the result.</p></div></div>
+  </div>
+</div>
+
+<div class="ex">
+  <div style="display:flex;align-items:baseline;gap:12px"><div class="h">Try an example</div><span style="font-size:12px;color:var(--mute)">one per defect type · tag shows how often the model finds that type</span></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="kpis">
+  <div class="card k"><div class="h" style="text-transform:none">mAP50</div><div class="v">0.746</div><small>overall detection score</small></div>
+  <div class="card k"><div class="h">Precision</div><div class="v">0.670</div><small>detections that were real</small></div>
+  <div class="card k"><div class="h">Recall</div><div class="v">0.708</div><small>real defects found</small></div>
+  <div class="card k"><div class="h">Test set</div><div class="v">180</div><small>unseen images · 425 defects</small></div>
+  <div class="card k link"><b style="font-size:14.5px">See how the model performs →</b><small style="margin-top:4px">Per-class results, cut-off, training and dataset</small></div>
+</div>
+<div class="foot">Demo project. The detector misses defects and the AI text can be wrong. Don't use either for real quality-inspection decisions.</div>
+<script src="steel.js"></script>
+<script>
+const desc=['Network of fine surface cracks','Foreign particles pressed into the surface','Irregular darker areas','Small pits spread over the surface','Oxide scale rolled into the steel','Long lines from sliding contact'];
+const rec=[29,75,89,82,57,94];
+const g=document.getElementById('grid');
+CLS.forEach(([n,c],i)=>g.insertAdjacentHTML('beforeend',`<div class="tile"><div class="im">${thumb(i,210,150)}</div><div class="lab"><b><span class="dot" style="background:var(--${c})"></span>${n}<span class="rec">${rec[i]}%</span></b><small>${desc[i]}</small></div></div>`));
+</script>
+</body></html>

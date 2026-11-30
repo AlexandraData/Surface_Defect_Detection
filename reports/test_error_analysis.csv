@@ -1,0 +1,43 @@
+true_class,predicted_as,boxes,percent_of_true_class
+crazing,crazing,24,29.3
+crazing,inclusion,0,0.0
+crazing,patches,0,0.0
+crazing,pitted_surface,0,0.0
+crazing,rolled-in_scale,0,0.0
+crazing,scratches,0,0.0
+crazing,missed (background),58,70.7
+inclusion,crazing,0,0.0
+inclusion,inclusion,90,75.6
+inclusion,patches,0,0.0
+inclusion,pitted_surface,0,0.0
+inclusion,rolled-in_scale,0,0.0
+inclusion,scratches,0,0.0
+inclusion,missed (background),29,24.4
+patches,crazing,0,0.0
+patches,inclusion,0,0.0
+patches,patches,63,88.7
+patches,pitted_surface,0,0.0
+patches,rolled-in_scale,0,0.0
+patches,scratches,0,0.0
+patches,missed (background),8,11.3
+pitted_surface,crazing,0,0.0
+pitted_surface,inclusion,0,0.0
+pitted_surface,patches,1,2.0
+pitted_surface,pitted_surface,41,82.0
+pitted_surface,rolled-in_scale,0,0.0
+pitted_surface,scratches,0,0.0
+pitted_surface,missed (background),8,16.0
+rolled-in_scale,crazing,0,0.0
+rolled-in_scale,inclusion,0,0.0
+rolled-in_scale,patches,0,0.0
+rolled-in_scale,pitted_surface,0,0.0
+rolled-in_scale,rolled-in_scale,30,56.6
+rolled-in_scale,scratches,0,0.0
+rolled-in_scale,missed (background),23,43.4
+scratches,crazing,0,0.0
+scratches,inclusion,0,0.0
+scratches,patches,0,0.0
+scratches,pitted_surface,0,0.0
+scratches,rolled-in_scale,0,0.0
+scratches,scratches,47,94.0
+scratches,missed (background),3,6.0

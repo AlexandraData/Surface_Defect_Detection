@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.wrap{display:grid;grid-template-columns:1fr 400px;gap:20px;padding:22px 28px 0}
+.viewer{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.vbar{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.vbar .file{font-weight:600;font-size:13.5px}
+.vbar .meta{color:var(--mute);font-size:12px;margin-left:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-left:auto}
+.seg span{padding:7px 12px;font-size:12.5px;color:var(--ink2);border-right:1px solid var(--line)}
+.seg span:last-child{border-right:0}.seg .on{background:#EEF0F3;color:var(--ink);font-weight:600}
+.ib{width:34px;height:34px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--ink2)}
+.stage{background:#0E1115;display:grid;place-items:center;flex:1;min-height:610px;position:relative}
+.img{position:relative;width:560px;height:560px;border-radius:4px;overflow:hidden}
+.box{position:absolute;border:2px solid var(--crazing);border-radius:2px}
+.box.low{border-style:dashed}
+.tag{position:absolute;top:-2px;left:-2px;transform:translateY(-100%);background:var(--crazing);color:#fff;font-size:11.5px;font-weight:600;padding:3px 7px;border-radius:4px 4px 4px 0;display:flex;gap:6px;white-space:nowrap}
+.tag .n{background:rgba(255,255,255,.25);border-radius:3px;padding:0 5px}
+.legend{position:absolute;left:16px;bottom:14px;display:flex;gap:8px}
+.legend span{background:rgba(20,24,30,.8);color:#D5DAE0;border:1px solid #333B46;font-size:11.5px;padding:5px 9px;border-radius:6px;display:flex;gap:6px;align-items:center}
+.side{display:flex;flex-direction:column;gap:14px}
+.verdict{padding:18px 18px 16px;border-left:4px solid var(--crazing)}
+.verdict .big{font-size:22px;font-weight:700;letter-spacing:-.2px;margin:6px 0 4px}
+.verdict .sub{color:var(--ink2);font-size:13px;line-height:1.5}
+.kv{display:flex;gap:18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.kv div{font-size:11.5px;color:var(--mute)}.kv b{display:block;color:var(--ink);font-size:15px;font-family:var(--mono);font-weight:600;margin-top:2px}
+.sec{padding:16px 18px}
+.row{display:grid;grid-template-columns:22px 1fr 120px 46px;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F0F1F3}
+.row:last-child{border-bottom:0}
+.num{width:22px;height:22px;border-radius:6px;background:var(--crazing);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center}
+.cls{font-weight:600;font-size:13.5px}.cls small{display:block;font-weight:400;color:var(--mute);font-size:11.5px;margin-top:1px}
+.bar{height:6px;background:#EEF0F3;border-radius:3px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--crazing);border-radius:3px}
+.bar::after{content:"";position:absolute;left:25%;top:-3px;bottom:-3px;width:1.5px;background:var(--ink)}
+.pct{font-family:var(--mono);font-size:13px;text-align:right;font-weight:600}
+.slider{margin-top:12px;position:relative;height:36px}
+.hist{display:flex;align-items:flex-end;gap:2px;height:22px}
+.hist i{flex:1;background:#D9DDE2;border-radius:1px}
+.hist i.k{background:#9AA3AE}
+.track{height:4px;background:#E3E6EA;border-radius:2px;margin-top:6px;position:relative}
+.track i{position:absolute;left:0;width:25%;height:100%;background:var(--steel);border-radius:2px}
+.thumb{position:absolute;left:25%;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--steel);transform:translate(-50%,-50%)}
+.note{display:flex;gap:10px;background:#FFF8E6;border:1px solid #F5DFA0;border-radius:10px;padding:11px 12px;font-size:12.5px;color:#6B4E00;line-height:1.45;margin-top:12px}
+.ai{padding:16px 18px}
+.ai p{font-size:13px;color:var(--ink2);line-height:1.55;margin:8px 0 12px}
+.strip{display:flex;align-items:center;gap:10px;padding:16px 28px 0}
+.thumbs{display:flex;gap:8px}
+.t{width:46px;height:46px;border-radius:7px;overflow:hidden;border:2px solid transparent;position:relative}
+.t.on{border-color:var(--steel)}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<filter id="steel" x="0" y="0"><feTurbulence type="fractalNoise" baseFrequency="0.018 0.07" numOctaves="6" seed="7"/><feColorMatrix type="matrix" values="1.25 0 0 0 -0.14  1.25 0 0 0 -0.14  1.25 0 0 0 -0.14  0 0 0 0 1"/></filter>
+<filter id="blur1"><feGaussianBlur stdDeviation="1.2"/></filter>
+</defs></svg>
+
+<div class="top">
+  <div class="brand"><div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 15l3-4 3 3 4-6"/></svg></div>
+  <div><b>Surface Defect Detection</b><small>YOLO11s · NEU-DET steel surfaces</small></div></div>
+  <div class="nav"><a class="on">Inspect</a><a>Ask AI</a><a>Model &amp; data</a></div>
+  <div class="status"><span class="pill"><span class="dot" style="background:var(--ok)"></span>Model ready · GPU</span></div>
+</div>
+
+<div class="strip">
+  <span class="btn dark"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Upload image</span>
+  <span style="color:var(--mute);font-size:12.5px;margin:0 6px 0 8px">or try an example</span>
+  <div class="thumbs" id="thumbs"></div>
+</div>
+
+<div class="wrap">
+  <div class="card viewer">
+    <div class="vbar">
+      <span class="file">crazing_example.jpg</span><span class="meta mono">200×200 px · 46.5 ms</span>
+      <div class="seg"><span class="on">Boxes</span><span>Boxes + labels</span><span>Original</span></div>
+      <span class="ib" title="Zoom"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4M11 8v6M8 11h6"/></svg></span>
+      <span class="ib" title="Download"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg></span>
+    </div>
+    <div class="stage">
+      <div class="img">
+        <svg width="560" height="560"><rect width="560" height="560" filter="url(#steel)"/>
+          <g stroke="#2a2a2a" stroke-width="2.2" fill="none" opacity=".55" filter="url(#blur1)">
+            <path d="M110 330 l30 -12 l22 18 l40 -20 l25 10 l38 -16 l30 14"/><path d="M130 390 l35 8 l20 -22 l45 14 l30 -10 l40 18"/>
+            <path d="M160 300 l10 40 l-8 30 l14 40"/><path d="M250 310 l-6 36 l12 28 l-4 44"/><path d="M330 300 l8 34 l-10 40"/>
+            <path d="M120 440 l40 -6 l30 14 l50 -10 l40 8 l30 -12"/><path d="M380 150 l20 10 l30 -8 l25 14"/>
+          </g></svg>
+        <div class="box" style="left:96px;top:282px;width:240px;height:172px"><div class="tag"><span class="n">1</span>Crazing 32%</div></div>
+        <div class="box low" style="left:300px;top:322px;width:150px;height:150px"><div class="tag" style="left:auto;right:-2px;border-radius:4px 4px 0 4px"><span class="n">2</span>27%</div></div>
+      </div>
+      <div class="legend"><span><span class="dot" style="background:var(--crazing)"></span>Crazing</span><span>Dashed = below 30% (uncertain)</span></div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card verdict">
+      <div class="h">Result</div>
+      <div class="big">2 possible defects: crazing</div>
+      <div class="sub">Both detections have low confidence (below 35%). Worth a human look.</div>
+      <div class="kv"><div>Defects<b>2</b></div><div>Top confidence<b>32%</b></div><div>Classes<b>1 of 6</b></div></div>
+    </div>
+
+    <div class="card sec">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="h">Detections</div><span style="font-size:11.5px;color:var(--mute)">line = cut-off</span></div>
+      <div class="row"><span class="num">1</span><span class="cls">Crazing<small>covers 13% of image</small></span><span class="bar"><i style="width:32%"></i></span><span class="pct">32%</span></div>
+      <div class="row"><span class="num">2</span><span class="cls">Crazing<small>covers 7% of image</small></span><span class="bar"><i style="width:27%"></i></span><span class="pct">27%</span></div>
+
+      <div style="margin-top:16px;display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600;font-size:13px">Minimum confidence</span><span class="mono" style="font-weight:600">0.25</span></div>
+      <div class="slider">
+        <div class="hist" id="hist"></div>
+        <div class="track"><i></i><span class="thumb"></span></div>
+      </div>
+      <div class="note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B07D00" stroke-width="2" style="flex:none;margin-top:1px"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>
+      <span><b>Crazing is this model's weakest class.</b> On test images it finds only 29% of real crazing, so there may be more than what's marked.</span></div>
+    </div>
+
+    <div class="card ai">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="h">AI summary</div><span class="chip" style="padding:3px 9px;font-size:11.5px">Claude</span></div>
+      <p>Two overlapping areas of fine surface cracking (crazing) in the lower-left. Confidence is low, partly because crazing is hard for this model. Suggest re-inspecting the region at higher resolution.</p>
+      <div style="display:flex;gap:8px"><span class="btn">Ask a follow-up</span><span class="btn">Copy</span></div>
+    </div>
+  </div>
+</div>
+<div class="foot">Demo project. The detector misses defects and the AI text can be wrong. Don't use either for real quality-inspection decisions.</div>
+<script>
+const cols=['crazing','inclusion','patches','pitted','rolled','scratches'];
+const th=document.getElementById('thumbs');
+cols.forEach((c,i)=>{th.insertAdjacentHTML('beforeend',`<div class="t ${i==0?'on':''}"><svg width="46" height="46"><rect width="46" height="46" filter="url(#steel)" style="transform:scale(${1+i*0.6})"/></svg><span style="position:absolute;right:3px;bottom:3px" class="dot" ></span></div>`);th.lastChild.querySelector('.dot').style.background=`var(--${c})`});
+const h=document.getElementById('hist');const v=[2,3,5,9,12,8,6,4,6,5,3,2,2,1,1,1,0,1,0,0];v.forEach((x,i)=>h.insertAdjacentHTML('beforeend',`<i class="${i>=5?'k':''}" style="height:${4+x*1.5}px"></i>`));
+</script>
+</body></html>

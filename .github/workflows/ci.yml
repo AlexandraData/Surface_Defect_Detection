@@ -1,0 +1,93 @@
+# CI: runs on every push to main and on every pull request, and says pass or fail.
+# It is free to run (no Claude calls, no secrets) and checks the parts that need no model weights and no browser.
+# What is NOT here yet, and why: see "CI" in DEV.md (browser tests need the model weights; the paid tests
+# and the red-team test use the real Claude key and run by hand).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # also a "Run workflow" button on the Actions tab
+
+# The token CI gets can only read the repository. CI never needs to write to it.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older, still running check.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      # Things that must never be in the repository: the real .env, local databases, model weights, the dataset,
+      # and an Anthropic API key typed into any file.
+      - name: Guard - no secrets or local data in the repository
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env$|\.(db|db-wal|db-shm|pt|onnx)$|^data/raw/|^models/' | grep -vE '\.gitkeep$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Local data or secrets are committed:"
+            echo "$bad"
+            exit 1
+          fi
+          if git grep -nE 'sk-ant-[A-Za-z0-9_-]{20,}'; then
+            echo "::error::Something that looks like an Anthropic API key is in the repository."
+            exit 1
+          fi
+          echo "Clean."
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13" # the version the project is developed with
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      # backend/main.py imports torch and ultralytics, so even the tests (which stub Claude and the detector)
+      # need them installed. OpenCV needs one system library on a bare Linux machine.
+      - name: System library for OpenCV
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1
+
+      # The CPU-only build of PyTorch first (a few hundred MB), so the default build with GPU libraries
+      # (several GB) is never downloaded. requirements-dev.txt then finds torch already installed.
+      - name: Install the Python packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-dev.txt
+
+      # The two tests that run the real detector are left out: the weights are not in the repository.
+      - name: Python tests
+        run: python -m pytest -m "not model"
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # the version the project is developed with
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install the packages exactly as locked
+        run: npm ci
+
+      # Warnings fail the check too: the code is warning-free now, so a new warning is a real signal.
+      - name: Lint
+        run: npm run lint -- --deny-warnings
+
+      - name: Build
+        run: npm run build

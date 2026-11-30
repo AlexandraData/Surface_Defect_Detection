@@ -1,0 +1,43 @@
+# Dataset (download NEU-DET yourself into data/raw/)
+data/raw/*
+!data/raw/.gitkeep
+
+# Trained model weights
+models/*
+!models/.gitkeep
+*.pt
+*.onnx
+
+# Ultralytics training output
+runs/
+
+# Python
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+dist/
+
+# Misc
+.env
+.DS_Store
+
+# Local database (chats and analyses)
+*.db
+*.db-wal
+*.db-shm
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Browser test output
+frontend/e2e/screenshots/
+frontend/e2e/.client_ids.json
+
+# pytest
+.pytest_cache/
