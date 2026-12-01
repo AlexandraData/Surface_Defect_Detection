@@ -879,6 +879,7 @@ A third tab, "Analytics", shows how well the model works and what the dataset lo
 - **Action versions:** checked against GitHub's public API. The v7 versions of `checkout`, `setup-python` and `setup-node` exist, run on Node 24 and keep the inputs the workflow uses.
 - **Letter case for Linux:** 112 relative imports checked, none differ from the real file name.
 
-**Not checked**
-- It has not run on GitHub yet, and not on Linux (Docker was not running, and I did not start it). The first push is the real test. The most likely surprises are the OpenCV system library and the PyTorch download time.
-- My simulation ran on Windows, with Windows PyTorch wheels. The workflow installs the Linux CPU build from the same index.
+**First run on GitHub (2026-11-30)**
+- The repository was created (private) and pushed. CI run #1 on `main` (commit `ebd954d`) passed in 1 min 52 s.
+- This is the first run on Linux. It settles what could not be checked locally: the OpenCV system library and the Linux CPU build of PyTorch both work.
+- Ruleset `protect-main` created (pull request required, `backend` and `frontend` checks, no force push or deletion). GitHub does **not enforce** it on a private repository on the current plan, so we follow it by hand: branch, pull request, wait for green, merge. If the repository becomes public, check that it is then enforced.
