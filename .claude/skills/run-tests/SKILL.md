@@ -15,6 +15,8 @@ The project has three kinds of checks. Pick by what changed, from cheapest to mo
 
 GitHub Actions (`.github/workflows/ci.yml`) runs only level 1 plus the frontend lint and build, on every push and pull request. Levels 2 and 3 stay manual: they need the model weights or a real Claude key. Before pushing, run level 1 (and the frontend lint and build) yourself, so CI is not the first to find a problem. If CI fails and local passes, suspect a file that exists only on this machine (weights, `.env`, the database, the dataset) or a file name with different letter case (Linux is case-sensitive).
 
+After changing `backend/db.py` or a query, also run level 1 on PostgreSQL (the server's database): start the throwaway container from the README's Tests section and set `TEST_DATABASE_URL`. CI does both. After changing a model, add an Alembic migration (a test fails if they differ).
+
 Rules for the Python tests:
 - They must never spend money or touch real data. `tests/conftest.py` gives every test a throwaway database and a stubbed Claude, and refuses to build a real client. Do not work around that. To test the logic of `ai.ask_claude`, use the `real_ask_claude` fixture with a fake client.
 - Put new tests next to the matching file in `tests/`. Use the helpers in `tests/helpers.py` and the fixtures in `tests/conftest.py`.

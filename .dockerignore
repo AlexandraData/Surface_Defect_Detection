@@ -1,0 +1,36 @@
+# Keeps the Docker build small and keeps secrets and local data out of every image.
+.git
+.github
+.claude
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.env
+.env.*
+!.env.example
+
+# data, weights and local databases never go into an image
+data
+models
+runs
+*.pt
+*.onnx
+*.db
+*.db-wal
+*.db-shm
+
+# not needed to run the app
+tests
+notebooks
+design
+mcp_server
+configs
+*.md
+
+# frontend: installed and built inside the image
+frontend/node_modules
+frontend/dist
+frontend/e2e/screenshots
+frontend/e2e/.client_ids.json

@@ -1,0 +1,13 @@
+# What the SERVER needs (the Docker image installs this), nothing for training, notebooks, the MCP server or tests.
+# Exact versions are in requirements-serve.lock, so a rebuild next month cannot pull in something that breaks.
+# PyTorch is installed separately (CPU-only build, see the Dockerfile): the default build carries GPU libraries
+# that are several GB and useless on a server without a GPU.
+ultralytics
+fastapi
+uvicorn[standard]
+python-multipart
+anthropic
+python-dotenv
+sqlalchemy
+alembic
+psycopg[binary]

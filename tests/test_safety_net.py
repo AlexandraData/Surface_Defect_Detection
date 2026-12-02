@@ -7,8 +7,11 @@ from conftest import REAL_ASK_CLAUDE
 
 def test_tests_use_a_throwaway_database_never_the_real_one():
     url = str(db.engine.url)
-    assert "sdd_tests_" in url
     assert "backend/app.db" not in url.replace("\\", "/")
+    if db.is_sqlite:
+        assert "sdd_tests_" in url  # a temporary file
+    else:
+        assert db.engine.url.database and "test" in db.engine.url.database.lower()  # a PostgreSQL database named *test*
 
 
 def test_the_paid_claude_api_cannot_be_called_by_accident():

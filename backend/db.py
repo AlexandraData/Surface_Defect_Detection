@@ -151,8 +151,9 @@ class UsageEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-# create_all() creates missing tables but never changes existing ones. Until a real migration tool
-# (Alembic) is adopted, which is planned before deployment, new nullable columns are added here.
+# SQLite (local development): create_all() creates missing tables but never changes existing ones, so new
+# nullable columns are added here. A server database (PostgreSQL) does not use this: its tables are created
+# and changed by the Alembic migrations in migrations/versions/ (python -m backend.migrate).
 NEW_COLUMNS = [("usage_events", "prompt_version", "VARCHAR(12)")]
 
 
@@ -165,9 +166,13 @@ def _add_missing_columns() -> None:
 
 
 def init_db() -> None:
-    """Create the tables if they do not exist yet, and add columns that older databases lack."""
-    Base.metadata.create_all(engine)
-    _add_missing_columns()
+    """SQLite: create the tables if they do not exist yet, and add columns that older databases lack.
+    Any other database: the tables must already exist (python -m backend.migrate), otherwise stop with a clear message."""
+    if is_sqlite:
+        Base.metadata.create_all(engine)
+        _add_missing_columns()
+    elif "alembic_version" not in inspect(engine).get_table_names():
+        raise RuntimeError("The database has not been migrated. Run: python -m backend.migrate")
 
 
 def get_db():

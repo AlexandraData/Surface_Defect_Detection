@@ -883,3 +883,45 @@ A third tab, "Analytics", shows how well the model works and what the dataset lo
 - The repository was created (private) and pushed. CI run #1 on `main` (commit `ebd954d`) passed in 1 min 52 s.
 - This is the first run on Linux. It settles what could not be checked locally: the OpenCV system library and the Linux CPU build of PyTorch both work.
 - Ruleset `protect-main` created (pull request required, `backend` and `frontend` checks, no force push or deletion). GitHub does **not enforce** it on a private repository on the current plan, so we follow it by hand: branch, pull request, wait for green, merge. If the repository becomes public, check that it is then enforced.
+
+## Step 20: Deployment, phase 1 of 5 (Docker and PostgreSQL, on your PC)
+
+**The plan this belongs to** (approved with the defaults)
+- One small AWS server: EC2 t3.small in Ireland, running three containers: Caddy (website + HTTPS), the API, and PostgreSQL. About $25 a month for AWS, before tax. Claude is billed separately.
+- Phases: 1 prepare on the PC (this step), 2 secure the AWS account, 3 deploy by hand, 4 verify and operate, 5 CD.
+- Still to decide or do before the site is public: the YOLO license (Ultralytics' AGPL-3.0 wants the whole service open-sourced, or a paid Enterprise License), a domain, and a lower Claude budget (planned: $0.50 a day).
+- The AWS account exists: $100 credits, valid until 2 June 2027.
+
+**What was built** (nothing here touches AWS)
+- **`Dockerfile`:** the API. CPU-only PyTorch, the packages from `requirements-serve.txt` limited by `requirements-serve.lock` (exact versions), runs as a non-root user, one worker, health check. No weights and no secrets in the image.
+- **`Dockerfile.web` and `deploy/Caddyfile`:** the built website served by Caddy. It forwards `/api` to the API with the prefix removed (like the Vite proxy), sets security headers including a Content-Security-Policy, caches hashed files for a year, returns a real 404 for a missing asset, and cuts off uploads over 6 MB.
+- **`compose.yaml`:** web + api + db. Only the web port is published. Logs rotate. The weights are mounted read-only from `./models`.
+- **Alembic migrations** (`alembic.ini`, `migrations/`, `backend/migrate.py`): the first migration creates the five tables. The API image runs `python -m backend.migrate` before it starts. On a server database the API refuses to start if it was not migrated, and it never creates tables itself. SQLite development is unchanged. This closes the "adopt Alembic before deployment" item from Step 10.
+- **Tests:** the Python tests run on PostgreSQL too (`TEST_DATABASE_URL`, and the database name must contain "test" because every test empties the tables). New `tests/test_migrations.py`: the migration equals the models, runs twice safely, can be undone, a non-migrated server database refuses to start, and the server package list is a subset of the full one. 146 tests, on both databases.
+- **CI:** the backend job also runs the tests on a PostgreSQL service and installs the pinned versions. A new `docker` job builds both images and starts the stack without weights.
+
+**Measured**
+- On CPU (PyTorch CPU build), detection took about 40 ms on this PC. A cloud server will be slower. That is not measured yet.
+- Memory with the whole stack running and after 20 detections: API 472 MiB, PostgreSQL 25 MiB, web 13 MiB, about 510 MB in total. A 2 GB server is enough. A 1 GB one is not, because the operating system and Docker need around 400 MB.
+- Image sizes: API 2.78 GB uncompressed (PyTorch is 809 MB of it), web 93 MB. Builds: 2.5 min for the API (cold), 1.3 min for both with the lock.
+
+**Checked on this PC** (the stack running in Docker, real model, PostgreSQL)
+- Migrations run on first start and do nothing on later starts. Data survives `docker compose down` and `up`.
+- The model loads on CPU and `/api/health` works through Caddy. The prompt fingerprint (`f32b6f65e65a`) is the same as on Windows.
+- All 6 browser test files pass through Caddy (paid parts skipped), with the Content-Security-Policy active: a blocked script or image would be a console error and fail the test.
+- Rate limits cannot be fooled: three requests with fake `X-Forwarded-For` values were all stored under the same hashed address, and it matched none of the fake ones.
+- Uploads: 5.5 MB gets the API's own "File too large" 413, 7 MB is cut off by Caddy (a browser shows a network error for that, but the page already blocks files over 5 MB).
+- The API and the database cannot be reached from the host, only through the web container.
+- CI's `docker` job, run locally with an empty models folder: the API says `model_loaded: false` without leaking a path, and the smoke test passes.
+- CI's `backend` job steps, run on real Linux (a clean `python:3.13-slim` container, a clean copy of the committed files, the pinned versions, a PostgreSQL container): 146 passed on SQLite and 146 on PostgreSQL. This is the Linux run that Step 19 could not do.
+
+**Found and fixed along the way**
+- A bare Linux machine needs two system libraries for OpenCV (`libgl1` and `libglib2.0-0`). CI only installed one, and passed only because GitHub's runner already has the other. A clean Linux container run caught it. CI now installs both.
+- Two tests assumed SQLite (the temporary file name, and the SQLite-only column fix). They now know which database they run on.
+- Measuring "CPU only" by hiding the GPU with an environment variable did not work on Windows. The first numbers (1.3 GB memory) were from the GPU build and were thrown away. The numbers above are from the CPU-only build.
+- Windows `curl` cannot read Git Bash's `/tmp` paths (it looked like a server failure). Use Windows paths in such tests.
+
+**Not checked yet** (later phases)
+- HTTPS with a real certificate, the real speed and memory on the AWS server, backups (and restoring one), memory limits per container, pushing the image to ECR, delivering the weights to the server.
+- The ruleset's required checks (`backend`, `frontend`) do not include the new `docker` check yet. Rules are not enforced on a private repository anyway.
+- The lock file needs a deliberate refresh when you want newer packages (how: README, "Run everything with Docker").

@@ -168,6 +168,7 @@ def test_init_db_adds_the_missing_column_to_an_older_database(tmp_path, monkeypa
     connection.close()
 
     monkeypatch.setattr(db, "engine", create_engine(f"sqlite:///{old.as_posix()}"))
+    monkeypatch.setattr(db, "is_sqlite", True)  # this is the SQLite-only path (the tests may be running on PostgreSQL)
     db.init_db()
     db.init_db()  # running it twice is harmless
 

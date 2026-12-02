@@ -1,0 +1,14 @@
+# The website: the built React app served by Caddy, which also gets the HTTPS certificate and forwards /api to the API.
+FROM node:24-slim AS build
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+# The page calls /api on its own address; Caddy forwards that to the API (same idea as the Vite proxy in development).
+ARG VITE_API_URL=/api
+ENV VITE_API_URL=$VITE_API_URL
+RUN npm run build
+
+FROM caddy:2-alpine
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/frontend/dist /srv

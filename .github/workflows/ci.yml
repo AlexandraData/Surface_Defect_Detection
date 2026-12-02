@@ -24,6 +24,22 @@ jobs:
     name: backend
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # A throwaway PostgreSQL, so the tests run on the database the server uses as well as on SQLite.
+    # (The password is not a secret: this database lives for the length of the job and is closed to the outside.)
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: sdd_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d sdd_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
 
@@ -50,20 +66,27 @@ jobs:
           cache-dependency-path: requirements*.txt
 
       # backend/main.py imports torch and ultralytics, so even the tests (which stub Claude and the detector)
-      # need them installed. OpenCV needs one system library on a bare Linux machine.
-      - name: System library for OpenCV
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1
+      # need them installed. OpenCV needs two system libraries on a bare Linux machine (GitHub's runner happens to have one already).
+      - name: System libraries for OpenCV
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
 
       # The CPU-only build of PyTorch first (a few hundred MB), so the default build with GPU libraries
-      # (several GB) is never downloaded. requirements-dev.txt then finds torch already installed.
+      # (several GB) is never downloaded. The versions are the ones the server image uses (Dockerfile), and
+      # requirements-serve.lock pins everything else the server has, so CI tests what will run in production.
       - name: Install the Python packages
         run: |
           python -m pip install --upgrade pip
-          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -r requirements-dev.txt
+          python -m pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-dev.txt -c requirements-serve.lock
 
       # The two tests that run the real detector are left out: the weights are not in the repository.
-      - name: Python tests
+      - name: Python tests (SQLite)
+        run: python -m pytest -m "not model"
+
+      # The same tests again, on PostgreSQL (the tables come from the migrations, as on the server).
+      - name: Python tests (PostgreSQL)
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://test:test-only@localhost:5432/sdd_test
         run: python -m pytest -m "not model"
 
   frontend:
@@ -91,3 +114,37 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # Builds the two images and starts the whole stack (web + api + database) the way the server does.
+  # There are no model weights in CI, so the API must still come up and say so honestly.
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      POSTGRES_PASSWORD: ci-only-password # not a secret: this stack lives for the length of the job
+      IP_HASH_SALT: ci-only-salt
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the images
+        run: docker compose build
+
+      - name: Start the stack
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Smoke test through the web server
+        run: |
+          curl -fsS http://localhost:8080/api/health | tee health.json
+          grep -q '"status":"ok"' health.json
+          curl -fsSI http://localhost:8080/ | grep -i "content-security-policy"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/assets/missing.js)" = "404"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/some/page)" = "200"
+
+      - name: Logs (only when something failed)
+        if: failure()
+        run: docker compose logs --no-color --tail 120
+
+      - name: Stop
+        if: always()
+        run: docker compose down -v
