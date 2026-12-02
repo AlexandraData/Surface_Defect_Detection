@@ -1,0 +1,52 @@
+# Caddy: serves the website, forwards /api to the API, and gets the HTTPS certificate by itself.
+#
+# SITE_ADDRESS (set in .env):
+#   - on the server: your domain, e.g. app.example.com. Caddy then gets a certificate and sends http to https.
+#   - not set (testing on your PC): ":80", plain http.
+{
+	admin off
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# The page may only load its own scripts, and only talk to its own address. Blob images are the picture you
+		# picked (never uploaded anywhere except to /api). Inline styles are needed by the charts.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+		# One week at first. Raise it once HTTPS is known to work, because browsers remember it.
+		Strict-Transport-Security "max-age=604800"
+		-Server
+	}
+
+	# /api/health -> API /health (the prefix is removed, as the Vite proxy does in development).
+	handle_path /api/* {
+		request_body {
+			max_size 6MB # the API accepts images up to 5 MB; this is the whole request, with a little overhead
+		}
+		# Caddy does not believe an X-Forwarded-For header sent by a visitor: it replaces it with the visitor's
+		# real address. The API reads the last entry of that header (TRUST_PROXY_HEADERS=1), so this is the only
+		# proxy that may reach the API (compose.yaml does not publish the API's port).
+		reverse_proxy api:8000
+	}
+
+	# Files with a hash in their name never change: cache them for a year. A missing one is a real 404
+	# (not the home page), so an old browser tab after a new release fails clearly instead of loading HTML as script.
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else: the page itself (and any address of the single-page app falls back to index.html).
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

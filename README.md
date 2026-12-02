@@ -89,6 +89,21 @@ npm run dev
 ```
 Open http://localhost:5173. Three pages, selected by the tabs in the header: **Inspect** (a start screen with the model's headline numbers; after an image is chosen, the detections are drawn on it and the slider hides detections below a confidence), **Ask AI** (see the Claude section below) and **Model & data** (see the Analytics section below). In development the page calls `/api` on its own address and Vite forwards those calls to the backend on port 8000 (the proxy in `vite.config.js`, switched on by `frontend/.env.development`). That avoids CORS and also works in browsers that block calls from one port to another, such as the built-in browser of some AI tools. Restart `npm run dev` after changing `.env.development`. Without it the address defaults to `http://localhost:8000`; for a build, set `VITE_API_URL` to the API's address. On Windows, do not type `VITE_API_URL=/api npm run dev` in Git Bash: it rewrites `/api` into a file path and the app shows "API not reachable". Use the `.env` file. The six example images in `frontend/public/examples/` come from the NEU-DET test split (CC BY 4.0, see the dataset section); the rest of the dataset is not committed.
 
+## Run everything with Docker (the way the server runs it)
+
+The same three parts the server will run, on your PC: **web** (Caddy: the built website, HTTPS, forwards `/api`), **api** (FastAPI + YOLO on CPU) and **db** (PostgreSQL).
+
+1. Put `POSTGRES_PASSWORD` (letters and digits only) and `IP_HASH_SALT` (a long random secret) in `.env` (see `.env.example`). `ANTHROPIC_API_KEY` is optional; without it the AI buttons say so.
+2. `docker compose up --build`, then open http://localhost:8080. The first build takes a few minutes (PyTorch).
+3. `docker compose down` stops it; the data stays in a Docker volume. `docker compose down -v` also deletes the data.
+
+- **Two images:** `Dockerfile` (the API) and `Dockerfile.web` (the website). Neither contains the model weights or any secret. The weights are mounted from `./models` (`MODELS_DIR`).
+- **Pinned versions:** the API image installs `requirements-serve.txt` limited by `requirements-serve.lock` (exact versions, made from a working build), with CPU-only PyTorch, so a rebuild cannot pull in something that breaks. To update on purpose: change the packages, rebuild, test, then refresh the lock with `docker run --rm surface-api:local pip freeze --exclude torch --exclude torchvision` (keep its three comment lines at the top).
+- **Database tables on a server database** come from migrations (`migrations/versions/`, run by `python -m backend.migrate` before the API starts). Local SQLite development does not need them: the app creates its own tables. After changing a model in `backend/db.py`, add a migration (`python -m alembic revision --autogenerate -m "what changed"`, then read it); a test fails if the models and the migrations differ.
+- **Only the web port is reachable.** The API and the database have no published ports. Caddy replaces any `X-Forwarded-For` header a visitor sends with the visitor's real address, which is what the rate limits read (`TRUST_PROXY_HEADERS=1`).
+- **Security headers** (including a Content-Security-Policy that only allows the page's own scripts and connections) are set in `deploy/Caddyfile`. Uploads over 6 MB are cut off there; the API itself allows 5 MB.
+- **Browser tests against this stack:** `E2E_BASE_URL=http://localhost:8080 E2E_API_URL=http://localhost:8080/api E2E_SKIP_PAID=1 npm run e2e` in `frontend/`. Their cleanup step only knows the local SQLite file, so the test rows stay in the Docker database. That is harmless on your PC: `docker compose down -v` deletes it. Never point these tests at a server.
+
 ## Model & data page
 
 The third tab ("Model & data") shows how well the model works and what the dataset looks like. A menu on the left jumps to each section. Every chart has its numbers in a table underneath, and one filter row at the top ("Focus on") switches the class-specific charts and fades the other classes in the rest.
@@ -187,16 +202,17 @@ Three kinds of checks, from free and instant to real but paid:
 
 | What | Command | Needs | Cost |
 |---|---|---|---|
-| **Python tests** (142) | `.venv\Scripts\python -m pytest` | nothing running | free, about 8 s |
+| **Python tests** (146) | `.venv\Scripts\python -m pytest` | nothing running | free, about 8 s |
 | **Browser tests** (6 files) | `npm run e2e` in `frontend/` | backend and frontend running | a few cents (about 6 real Claude calls) |
 | **Red-team test** (31 cases) | `.venv\Scripts\python -m backend.redteam --repeat 2` | `ANTHROPIC_API_KEY` | about $0.56 |
 
 - **Install the test tools:** `pip install -r requirements-dev.txt` (adds pytest). The browser tests need `npm install` in `frontend/`.
+- **PostgreSQL too:** the same Python tests run on PostgreSQL when `TEST_DATABASE_URL` is set (the database name must contain `test`, because every test empties its tables). Example: `docker run -d --name sdd-pg-test -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test-only -e POSTGRES_DB=sdd_test -p 127.0.0.1:5433:5432 postgres:17-alpine`, then `TEST_DATABASE_URL=postgresql+psycopg://test:test-only@127.0.0.1:5433/sdd_test python -m pytest`. CI runs both.
 - **The Python tests can never spend money or touch real data.** They use a throwaway database, the Claude API is replaced by a stub, and there is a test that proves it. They cover saved chats and privacy, usage limits and the daily budget, how Claude's answers and errors are handled, prompts, skills, the database migration, and the red-team script's own pass/fail checks.
 - **Two of them run the real detector** (marker `model`) and are skipped when `models/yolo11s_best.pt` is missing. Skip them on purpose with `pytest -m "not model"`.
 - **The browser tests** click through the real app (see [frontend/e2e/README.md](frontend/e2e/README.md)). They write into the local database, then delete exactly what they created. `E2E_SKIP_PAID=1 npm run e2e` skips the paid parts.
 - **The red-team test** tries to make the chat misbehave. Run it after any change to the prompts, skills or model.
-- **Continuous integration (GitHub Actions):** [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push to `main` and every pull request. It is free (no Claude calls, no secrets). Two jobs: **backend** (a guard that no secret or local data is committed, then the Python tests without the two that need the model weights) and **frontend** (`npm ci`, lint with warnings as failures, build). It does not run the browser tests (they need the model weights), the paid tests or the red-team test. The same commands work locally: `pytest -m "not model"`, and `npm ci && npm run lint -- --deny-warnings && npm run build` in `frontend/`. How to put the project on GitHub: DEV.md, Step 19.
+- **Continuous integration (GitHub Actions):** [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push to `main` and every pull request. It is free (no Claude calls, no secrets). Three jobs: **backend** (a guard that no secret or local data is committed, then the Python tests without the two that need the model weights, on SQLite and on PostgreSQL, with the same package versions as the server) and **frontend** (`npm ci`, lint with warnings as failures, build) and **docker** (builds both images and starts the whole stack; the API must come up even without weights). It does not run the browser tests (they need the model weights), the paid tests or the red-team test. The same commands work locally: `pytest -m "not model"`, and `npm ci && npm run lint -- --deny-warnings && npm run build` in `frontend/`. How to put the project on GitHub: DEV.md, Step 19.
 
 ## Results (test split, 180 images)
 
