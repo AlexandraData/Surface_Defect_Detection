@@ -13,6 +13,8 @@ await page.getByText('Model ready').waitFor({ timeout: 15000 })
 check('nav has all three pages', (await page.locator('nav a').allInnerTexts()).join('|') === 'Inspect|Ask AI|Model & data')
 check('detection tab active at /', await appears(activeTab(page, 'Inspect')))
 check('disclaimer footer is shown', (await page.locator('footer').innerText()).includes('t use either for real quality-inspection decisions'))
+const sourceLink = page.locator('footer a')
+check('the footer links to the source code, as the AGPL asks of a network service', (await sourceLink.count()) === 1 && (await sourceLink.innerText()).includes('AGPL-3.0') && /^https:\/\/github\.com\/[^/]+\/[^/]+$/.test(await sourceLink.getAttribute('href')) && (await sourceLink.getAttribute('rel')).includes('noopener'), await sourceLink.getAttribute('href'))
 
 // Start screen: every number on it must equal what the API says
 const model = await (await fetch(`${API}/analytics/model`, { headers: testApiHeaders() })).json()
