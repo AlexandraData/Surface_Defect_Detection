@@ -12,9 +12,10 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-export FAKE_DIR="$T/fake" SURFACE_ROOT="$T/server"
+export FAKE_DIR="$T/fake" SURFACE_ROOT="$T/server" AWS_REGION="eu-north-1"   # the Region: on a real server it comes from the metadata service
 mkdir -p "$FAKE_DIR" "$T/bin" "$SURFACE_ROOT/env" "$SURFACE_ROOT/current"
 cp "$REPO/deploy/tests/stubs/aws" "$T/bin/aws"   # fake AWS only: docker stays real
+chmod +x "$T/bin/aws"                            # a file checked out on GitHub has no executable flag
 export PATH="$T/bin:$PATH"
 cp "$REPO/compose.yaml" "$REPO/compose.prod.yaml" "$SURFACE_ROOT/current/"
 cat > "$SURFACE_ROOT/env/.env" <<ENV

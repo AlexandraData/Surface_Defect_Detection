@@ -34,7 +34,9 @@ new_world() {
   T="$(mktemp -d)"
   export FAKE_DIR="$T/fake" SURFACE_ROOT="$T/server" AWS_REGION="eu-north-1" SURFACE_ALLOW_NON_ROOT=1
   export DEPLOY_WAIT_SECONDS=3 DEPLOY_POLL_SECONDS=1
-  export PATH="$SRC/deploy/tests/stubs:$ORIG_PATH"
+  # The fakes are copied and made executable HERE: a file checked out on GitHub (or made on Windows) has no executable flag.
+  cp -R "$SRC/deploy/tests/stubs" "$T/stubs" && chmod +x "$T"/stubs/*
+  export PATH="$T/stubs:$ORIG_PATH"
   mkdir -p "$FAKE_DIR/ssm/surface" "$FAKE_DIR/s3/app-bkt/models" "$FAKE_DIR/s3/app-bkt/releases" "$SURFACE_ROOT"
   : > "$FAKE_DIR/docker.log"; : > "$FAKE_DIR/aws.log"
   local p

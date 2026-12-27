@@ -1007,3 +1007,8 @@ A third tab, "Analytics", shows how well the model works and what the dataset lo
 - The real AWS side: that the simplified IAM lets us create the role, the user and the key; that credits cover the IP address and the disk; Session Manager; Let's Encrypt for the real domain (HTTPS is tested locally only up to the port).
 - Docker Compose v2.39.4 and the Docker package on a real Amazon Linux server: the setup was tested as a dry run and its logic in a container, not by running Docker inside it.
 - Real speed and memory on a `t3.small`.
+
+**First run on GitHub: two checks failed (`shell` and `docker`), both were bugs in my tests, not in the deploy scripts**
+- `shell`: my fake `aws`, `docker` and `curl` were not executable on GitHub. Windows does not record the executable flag in Git, so a file checked out on Linux has none. On the PC, Docker Desktop makes every file look executable, which hid it. I reproduced it by running the tests on files with mode 644 (12 of them failed), then made the tests copy the fakes and `chmod +x` them themselves.
+- `docker`: the backup and restore test had the same problem with its fake `aws`. It also did not set a Region: after I made the scripts find the Region themselves (from the metadata service), I did not re-run that test, so on a runner with no metadata service `backup.sh` stopped. I fixed both and re-ran the CI step from a Linux container, with 644 files, against a stack started the way CI starts it.
+- The lesson, now in the run-tests skill: after changing any script, run BOTH deploy tests again (`run.sh` and the backup and restore test), and try them on files without the executable bit. All scripts are called as `bash <script>`, so none needs the flag.
