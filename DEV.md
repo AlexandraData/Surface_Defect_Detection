@@ -887,7 +887,7 @@ A third tab, "Analytics", shows how well the model works and what the dataset lo
 ## Step 20: Deployment, phase 1 of 5 (Docker and PostgreSQL, on your PC)
 
 **The plan this belongs to** (approved with the defaults)
-- One small AWS server: EC2 t3.small in Ireland, running three containers: Caddy (website + HTTPS), the API, and PostgreSQL. About $25 a month for AWS, before tax. Claude is billed separately.
+- One small AWS server: EC2 t3.small in Stockholm (`eu-north-1`; Ireland was the first plan, see Step 21), running three containers: Caddy (website + HTTPS), the API, and PostgreSQL. About $24 a month for AWS, before tax. Claude is billed separately.
 - Phases: 1 prepare on the PC (this step), 2 secure the AWS account, 3 deploy by hand, 4 verify and operate, 5 CD.
 - Still to decide or do before the site is public: the YOLO license (Ultralytics' AGPL-3.0 wants the whole service open-sourced, or a paid Enterprise License), a domain, and a lower Claude budget (planned: $0.50 a day).
 - The AWS account exists: $100 credits, valid until 2 June 2027.
@@ -925,3 +925,47 @@ A third tab, "Analytics", shows how well the model works and what the dataset lo
 - HTTPS with a real certificate, the real speed and memory on the AWS server, backups (and restoring one), memory limits per container, pushing the image to ECR, delivering the weights to the server.
 - The ruleset's required checks (`backend`, `frontend`) do not include the new `docker` check yet. Rules are not enforced on a private repository anyway.
 - The lock file needs a deliberate refresh when you want newer packages (how: README, "Run everything with Docker").
+
+## Step 21: Deployment, phase 2 of 5 (securing the AWS account) and the license
+
+**The license (done in this step)**
+- **AGPL-3.0** for the public repository: `LICENSE` (the official text from gnu.org), a README "License" section, and a "Source code (AGPL-3.0)" link in the website footer (a test checks it).
+- Why: YOLO11 is AGPL-3.0 (the weights too, by default), and the AGPL asks that a network service offers its source to the people using it. The footer link is that offer.
+- Ultralytics reads this as covering the whole service: the app, the Dockerfiles, the configuration and, where applicable, the weights. This is the vendor's reading, not legal advice.
+- Still open: the repository is private until launch (make it public then, after a last look at the files and the Git history). Whether to publish the trained weights as a release asset is undecided. It would also let CI run the browser tests.
+
+**What the account turned out to be** (found on 2026-12-27, when starting the checklist; the first version of this step assumed the classic console and was wrong)
+- The account uses AWS's **new sign-up experience**: Projects, Team, AWS Settings. You sign in with an individual **AWS Builder ID**, not as a root user. So the classic items (root MFA, root access keys, "IAM user and role access to Billing", an IAM admin user, a Budgets alert) do not apply as written.
+- IAM, Security credentials says "Feature unavailable... activate advanced features". Activating them needs the **Paid** plan and **cannot be reversed**. It makes the account part of an AWS Organization: you set a root email and password for a management account, the project becomes a member account, an IAM Identity Center instance is created, and project spend limits are removed.
+- **Free plan:** AWS applies the credits and does not bill you. It ends after 6 months or when the credits run out (the console showed 158 days left on 27 December, so 2 June 2027). Then the account is suspended unless you upgrade, and 90 days later it is deleted.
+- **Spend limits** (a hard cap: the project pauses, the data is kept for 90 days) exist only on the Paid plan. The minimum is the greater of $20 or an estimate of your spend, and credits are not subtracted from it.
+- Credits: $100 now, up to $100 more by completing console activities. At about $25 a month, $100 lasts about 4 months.
+- Which services the Free plan allows: no list exists. The console tags what is not included ("Available with advanced features", "Available on a paid plan"). The simplified IAM menu shows Roles, Policies, IAM users and Root access management, but no Identity providers. That matters for phase 5 (GitHub signing in with OIDC).
+
+**Decisions (revised)**
+- **Stay on the Free plan for now.** It cannot bill you, which is a stronger guard than a budget alert. So there is no Budgets step.
+- **Do not click "Upgrade account" and do not activate advanced features yet.** Revisit when one of these happens: (1) a service we need is tagged as unavailable, then upgrade to Paid (check in the upgrade dialog that the credits stay), (2) the credits are nearly used, around April 2027, then upgrade or earn more credits and set a project spend limit at the same time (about $40), (3) phase 5: signing in from GitHub with OIDC needs an IAM identity provider, which the simplified IAM does not show. Then either activate advanced features (irreversible, creates the Organization, plan it) or keep deploying by hand.
+- The AWS Builder ID is the key to everything: secure it (passkey, a second device, a recovery email).
+- **Region: Europe (Stockholm), `eu-north-1`.** AWS assigns a project's Region from the country in the contact address at sign-up (one of seven) and does not let it change. Changing the contact address does not move it, and another Region needs advanced features (Paid, irreversible) or a new account. The plan said Ireland, which is not possible here. Stockholm is an EU Region, so the data stays in the EU. `t3.small` costs about $0.0216 an hour there (about $15.8 a month, from comparison sites), so the monthly total is about $24.
+
+**Your checklist (revised)**
+- [x] **Builder ID security:** one authenticator app (TOTP) registered on 2026-12-27. A second device was declined for now. The fallback is then the recovery email and phone, so verify the phone number and turn on the authenticator app's cloud backup.
+- [x] **Test it:** signing out and in again with the authenticator code works.
+- [x] **Phone number:** verified.
+- [ ] **Team:** only you. Do not invite anyone.
+- [x] **Billing:** Free plan, "No charges while on the free plan", $100.00 credits, plan ends 2 June 2027. The credit expiry date itself was not shown (the credits amount is a link, click it to see).
+- [x] **Service check:** EC2 (the launch page opens, default `t3.micro` marked "Free tier eligible"), S3, ECR, Systems Manager, Route 53 and CloudWatch all open with no paid-plan banner. AWS's page "Supported AWS services for Sign up for AWS (new)" lists EC2, ECR, S3, Systems Manager, IAM, Route 53, CloudWatch, VPC and Budgets as supported (excluded: S3 Access Grants, EC2 Capacity Blocks). Organizations is not supported. Do not click "Enable the new experience" in Systems Manager.
+- [ ] **Calendar:** 1 April 2027 "AWS credits check", 1 May 2027 "free plan ends 2 June: upgrade or let it close".
+
+**Domain** (to buy at the start of Phase 3, no need earlier)
+- Registrar: Cloudflare Registrar sells at wholesale cost (about $10 to $12 a year for `.com` and `.dev`, free WHOIS privacy). The domain must then use Cloudflare's free DNS. Porkbun is the close second, about $11 to $13, with ordinary DNS. Route 53 costs more (about $17 for `.dev`) plus $0.50 a month for the DNS zone. Prices are from comparison sites. Check them live.
+- `.dev` is HTTPS-only (browsers force it), which suits this site, and it signals a developer project. `.com` is more familiar.
+- DNS: one `A` record to the server's fixed IP. If using Cloudflare, keep the record "DNS only" (grey cloud), so Caddy can get its own certificate.
+- Names that looked unregistered in the registries' public lookup (not a purchase guarantee, a registrar may show a premium price): `surfacedefects` (`.dev` and `.com`), `steeldefects` (`.dev` and `.com`), `defectlens.dev`, `steelscan.dev`, `surfaceinspect.dev`, `neudet.dev`, `defectscan.dev`. Taken: `defectlens.com`, `steelscan.com`, `surfaceinspect.com`, `steelcheck.dev`, `surfaceai.dev`.
+
+**Not checked yet**
+- ~~`t3.small`~~ checked: EC2, Instance types lists it as Free tier eligible (true), 2 vCPUs, 2 GiB, x86_64, $0.0216 per hour (Linux). The EC2 menu has Security Groups, Elastic IPs, Key Pairs and Volumes. Credits cover it, so no out-of-pocket cost on the Free plan: about $0.52 a day for the server, about $24 a month for everything.
+- Whether the simplified IAM can create an OIDC identity provider (the menu did not show Identity providers). Needed for phase 5.
+- Whether the launch wizard offers an IAM role for the instance (the menus for Security Groups, Elastic IPs and Volumes exist). Also whether credits cover the public IP and the disk: after the first day, Billing, Cost by project should show "Credits remaining" down by about $0.80.
+- The credit expiry date.
+- The first run of the `docker` CI job on GitHub (it ran locally and in a clean Linux container only for the backend job).

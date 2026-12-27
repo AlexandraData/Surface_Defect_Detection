@@ -218,6 +218,15 @@ Three kinds of checks, from free and instant to real but paid:
 
 YOLO11s fine-tuned for 100 epochs: **mAP50 0.746, mAP50-95 0.408**. The model detects `scratches`, `patches` and `pitted_surface` well (recall 0.82-0.94) but misses most `crazing` (recall 0.29) and many `rolled-in_scale` defects (0.57). Errors are mostly missed defects, not confusion between classes. Details, tables and next ideas are in [DEV.md](DEV.md); figures are in `reports/`.
 
+## License
+
+This project is released under the **GNU Affero General Public License v3.0** (AGPL-3.0). See [LICENSE](LICENSE).
+
+- **Why AGPL:** the detector is built on [Ultralytics YOLO11](https://www.ultralytics.com/license), which is AGPL-3.0 (the trained weights too, by default). The AGPL asks that a network service built on such code offers its source to the people using it. That is why the website footer links to this repository.
+- **What that means in practice:** you may use, change and run this code, including as a web service, if you keep the same license and make your source available to the service's users. A closed-source or commercial use needs a separate license from Ultralytics.
+- **Other licenses in this project:** the NEU-DET images are CC BY 4.0 (credit in the dataset section above). The AI answers come from Anthropic's Claude API, under Anthropic's terms. Python and JavaScript packages keep their own licenses.
+- Not legal advice. If the license matters for your use, read it or ask a lawyer.
+
 ## Status
 
 Done: dataset, training, evaluation, prediction, backend API, frontend, MCP server, AI summary, AI chat and its memory (saved chats, stored results). Main open improvement: `crazing` recall (see DEV.md for ideas). Not done yet: deployment (see the checklist at the end of Step 10 in DEV.md).
