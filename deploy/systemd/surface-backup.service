@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up the Surface Defect Detection database to S3
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/surface/current/deploy/backup.sh

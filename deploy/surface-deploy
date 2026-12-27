@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# surface-deploy <release-tag>
+# The small, stable first stage. It fetches the release bundle for <tag> from S3, unpacks it and hands over to the
+# bundle's own deploy/apply-release.sh. Because the real work is in the bundle, a new release can change how it
+# deploys without anybody having to update this file on the server.
+set -euo pipefail
+
+ROOT="${SURFACE_ROOT:-/opt/surface}"
+TAG="${1:-}"
+[[ "$TAG" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "usage: surface-deploy <release-tag>   (letters, digits, . _ -)" >&2; exit 2; }
+[[ "$(id -u)" -eq 0 || -n "${SURFACE_ALLOW_NON_ROOT:-}" ]] || { echo "run it with sudo" >&2; exit 2; }
+
+if [[ -z "${AWS_DEFAULT_REGION:-}" ]]; then
+  if [[ -n "${AWS_REGION:-}" ]]; then export AWS_DEFAULT_REGION="$AWS_REGION"; else
+    imds_token="$(curl -fsS -m 3 -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')"       || { echo "ERROR: cannot find the AWS Region (set AWS_REGION)" >&2; exit 1; }
+    AWS_DEFAULT_REGION="$(curl -fsS -m 3 -H "X-aws-ec2-metadata-token: $imds_token" http://169.254.169.254/latest/meta-data/placement/region)"
+    export AWS_DEFAULT_REGION
+  fi
+fi
+
+APP_BUCKET="$(aws ssm get-parameter --name /surface/APP_BUCKET --query Parameter.Value --output text)" \
+  || { echo "ERROR: cannot read /surface/APP_BUCKET from Parameter Store" >&2; exit 1; }
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+echo "fetching release $TAG from s3://$APP_BUCKET/releases/" >&2
+aws s3 cp "s3://$APP_BUCKET/releases/bundle-$TAG.tgz" "$work/bundle.tgz" --only-show-errors \
+  || { echo "ERROR: release $TAG was not found in the bucket. Did you run deploy/release.sh on your PC?" >&2; exit 1; }
+aws s3 cp "s3://$APP_BUCKET/releases/bundle-$TAG.tgz.sha256" "$work/bundle.tgz.sha256" --only-show-errors \
+  || { echo "ERROR: the checksum file for release $TAG is missing" >&2; exit 1; }
+expected="$(cut -d' ' -f1 "$work/bundle.tgz.sha256")"
+actual="$(sha256sum "$work/bundle.tgz" | cut -d' ' -f1)"
+[[ -n "$expected" && "$expected" == "$actual" ]] || { echo "ERROR: the bundle does not match its checksum. Not deploying." >&2; exit 1; }
+
+# Refuse a bundle that would write outside its own folder. (The listing is captured first: with "pipefail",
+# "tar | grep -q" can report failure when grep quits early, and an unsafe bundle would slip through.)
+listing="$(tar -tzf "$work/bundle.tgz")" || { echo "ERROR: the bundle cannot be read as a tar archive" >&2; exit 1; }
+if grep -qE '(^/|(^|/)\.\.(/|$))' <<<"$listing"; then
+  echo "ERROR: the bundle contains unsafe paths. Not deploying." >&2
+  exit 1
+fi
+
+rel="$ROOT/releases/$TAG"
+rm -rf "$rel"
+mkdir -p "$rel"
+tar -xzf "$work/bundle.tgz" -C "$rel" --no-same-owner
+[[ -f "$rel/deploy/apply-release.sh" ]] || { echo "ERROR: the bundle has no deploy/apply-release.sh" >&2; exit 1; }
+exec bash "$rel/deploy/apply-release.sh" "$TAG"

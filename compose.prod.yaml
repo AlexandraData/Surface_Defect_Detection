@@ -1,0 +1,32 @@
+# Production settings on top of compose.yaml (never used on your PC unless you want to try them):
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d --no-build
+# The images come from the registry (API_IMAGE, WEB_IMAGE), so nothing is built on the server.
+# The ports (80 and 443), the images and the secrets come from the .env file that deploy/render-env.sh writes.
+
+services:
+  web:
+    mem_limit: 128m
+    read_only: true # the page and the Caddyfile are in the image; only the two volumes and /tmp are written to
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE # to listen on ports 80 and 443
+
+  api:
+    mem_limit: 1000m # measured: about 470 MB in use with the model loaded, after 20 detections
+    read_only: true # nothing is written inside the container; Ultralytics' small config goes to /tmp
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  db:
+    mem_limit: 350m # measured: about 25 MB
+    security_opt:
+      - no-new-privileges:true
