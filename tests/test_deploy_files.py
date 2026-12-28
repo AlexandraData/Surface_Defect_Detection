@@ -77,8 +77,8 @@ def test_server_role_cannot_push_images_or_write_to_the_app_bucket():
 def test_image_pusher_can_push_only_to_the_two_repositories_and_upload_only_models_and_releases():
     allowed = {
         "ecr:GetAuthorizationToken", "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload", "ecr:UploadLayerPart",
-        "ecr:CompleteLayerUpload", "ecr:PutImage", "s3:PutObject", "ssm:GetParameter",
-    }
+        "ecr:CompleteLayerUpload", "ecr:PutImage", "ecr:BatchGetImage", "s3:PutObject", "ssm:GetParameter",
+    }   # BatchGetImage: docker checks the manifest (HEAD) before it pushes it. Only for the two repositories.
     used = {a for st in statements("image-pusher-policy.json") for a in as_list(st["Action"])}
     assert used <= allowed, f"unexpected permissions: {used - allowed}"
     for st in statements("image-pusher-policy.json"):
