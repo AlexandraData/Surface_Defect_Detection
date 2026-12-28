@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# A fake "aws" for the deploy tests. S3 is a folder ($FAKE_DIR/s3/<bucket>/<key>), Parameter Store is a folder
+# ($FAKE_DIR/ssm/surface/<NAME>, the file holds the value). Every call is logged to $FAKE_DIR/aws.log.
+set -u
+: "${FAKE_DIR:?FAKE_DIR is not set}"
+echo "aws $*" >> "$FAKE_DIR/aws.log"
+echo "${AWS_DEFAULT_REGION:-NONE}" >> "$FAKE_DIR/region.log"
+
+svc="${1:-}"; cmd="${2:-}"
+case "$svc $cmd" in
+  "sts get-caller-identity") echo "123456789012" ;;
+  "ecr get-login-password") echo "fake-ecr-password" ;;
+  "ssm get-parameters-by-path")
+    [[ -f "$FAKE_DIR/ssm_fail" ]] && { echo "AccessDeniedException" >&2; exit 254; }
+    for f in "$FAKE_DIR"/ssm/surface/*; do
+      [[ -f "$f" ]] || continue
+      printf '/surface/%s\t%s\n' "$(basename "$f")" "$(cat "$f")"
+    done ;;
+  "ssm get-parameter")
+    name=""; shift 2
+    while [[ $# -gt 0 ]]; do [[ "$1" == "--name" ]] && name="$2"; shift; done
+    f="$FAKE_DIR/ssm/${name#/}"
+    if [[ -f "$f" ]]; then cat "$f"; else echo "ParameterNotFound" >&2; exit 254; fi ;;
+  "s3 cp")
+    shift 2
+    args=()
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --sse|--storage-class) shift 2 ;;
+        --*) shift ;;
+        *) args+=("$1"); shift ;;
+      esac
+    done
+    src="${args[0]}"; dst="${args[1]}"
+    if [[ "$src" == s3://* ]]; then
+      f="$FAKE_DIR/s3/${src#s3://}"
+      [[ -f "$f" ]] || { echo "fatal error: An error occurred (404) when calling the HeadObject operation: Key not found" >&2; exit 1; }
+      if [[ "$dst" == "-" ]]; then cat "$f"; else mkdir -p "$(dirname "$dst")"; cp "$f" "$dst"; fi
+    else
+      f="$FAKE_DIR/s3/${dst#s3://}"
+      mkdir -p "$(dirname "$f")"
+      if [[ "$src" == "-" ]]; then cat > "$f"; else cp "$src" "$f"; fi
+    fi ;;
+  "s3api list-objects-v2")
+    bucket=""; prefix=""; shift 2
+    while [[ $# -gt 0 ]]; do
+      case "$1" in --bucket) bucket="$2"; shift 2 ;; --prefix) prefix="$2"; shift 2 ;; *) shift ;; esac
+    done
+    # shellcheck disable=SC2012  # a test stub: the names are ours and plain
+    newest="$(ls -t "$FAKE_DIR/s3/$bucket/$prefix"* 2>/dev/null | head -1)"
+    if [[ -n "$newest" ]]; then echo "${newest#"$FAKE_DIR/s3/$bucket/"}"; else echo "None"; fi ;;
+  *) echo "fake aws: not implemented: $*" >&2; exit 99 ;;
+esac

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# A fake "docker" for the deploy tests. It logs every call to $FAKE_DIR/docker.log (with the release tag that the
+# env file asks for) and answers the questions apply-release.sh asks. The release named in $FAKE_DIR/fail_tag never
+# becomes healthy.
+set -u
+: "${FAKE_DIR:?FAKE_DIR is not set}"
+
+if [[ "${1:-}" != "compose" ]]; then
+  echo "docker $*" >> "$FAKE_DIR/docker.log"
+  [[ "${1:-}" == "login" ]] && cat > /dev/null
+  exit 0
+fi
+shift
+envfile=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -p|-f) shift 2 ;;
+    --env-file) envfile="$2"; shift 2 ;;
+    *) break ;;
+  esac
+done
+sub="${1:-}"; shift || true
+tag=""
+[[ -n "$envfile" && -f "$envfile" ]] && tag="$(grep -E "^API_IMAGE=" "$envfile" | sed -E "s/.*:([^:']+)'$/\1/")"
+echo "compose $sub tag=$tag $*" >> "$FAKE_DIR/docker.log"
+failing=""; [[ -f "$FAKE_DIR/fail_tag" ]] && failing="$(cat "$FAKE_DIR/fail_tag")"
+
+case "$sub" in
+  ps)
+    if [[ "$*" == *"{{.Health}}"* ]]; then
+      if [[ "$tag" == "$failing" ]]; then echo "starting"; else echo "healthy"; fi
+    elif [[ "$*" == *"{{.State}}"* ]]; then echo "running"; fi ;;
+  exec)
+    if [[ "$*" == *pg_dump* ]]; then cat "$FAKE_DIR/pgdump_content"
+    elif [[ "$*" == *"urlopen"* ]]; then echo '{"status":"ok","model_loaded":true,"weights":"yolo11s_best.pt","device":"cpu","error":null}'; fi ;;
+  *) : ;;
+esac
+exit 0

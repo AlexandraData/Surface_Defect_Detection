@@ -115,7 +115,23 @@ jobs:
       - name: Build
         run: npm run build
 
-  # Builds the two images and starts the whole stack (web + api + database) the way the server does.
+  # The deploy scripts (deploy/): a linter, and their own tests on Amazon Linux 2023, the operating system of the
+  # server, with a fake "aws" and a fake "docker" (deploy/tests/). They cost nothing and touch no AWS account.
+  shell:
+    name: shell
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: shellcheck
+        run: shellcheck -x -P SCRIPTDIR -s bash deploy/*.sh deploy/iam/*.sh deploy/surface-deploy deploy/tests/*.sh deploy/tests/stubs/aws deploy/tests/stubs/docker deploy/tests/stubs/curl
+
+      - name: Deploy script tests (Amazon Linux 2023)
+        run: docker run --rm -v "$PWD:/src:ro" amazonlinux:2023 bash /src/deploy/tests/run.sh
+
+  # Builds the two images and starts the whole stack (web + api + database) the way the server does,
+  # including the production settings (compose.prod.yaml: read-only containers, no extra privileges, memory limits).
   # There are no model weights in CI, so the API must still come up and say so honestly.
   docker:
     name: docker
@@ -124,8 +140,12 @@ jobs:
     env:
       POSTGRES_PASSWORD: ci-only-password # not a secret: this stack lives for the length of the job
       IP_HASH_SALT: ci-only-salt
+      COMPOSE_FILE: compose.yaml:compose.prod.yaml # every docker compose command below uses both files
     steps:
       - uses: actions/checkout@v7
+
+      - name: The production settings are valid
+        run: docker compose config --quiet
 
       - name: Build the images
         run: docker compose build
@@ -140,6 +160,11 @@ jobs:
           curl -fsSI http://localhost:8080/ | grep -i "content-security-policy"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/assets/missing.js)" = "404"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/some/page)" = "200"
+
+      # A real backup of the real database, restored into a scratch database, then the live data is destroyed and
+      # restored from the backup. Only S3 is faked.
+      - name: Backup and restore on the real database
+        run: bash deploy/tests/backup-restore-integration.sh
 
       - name: Logs (only when something failed)
         if: failure()

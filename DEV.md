@@ -969,3 +969,46 @@ A third tab, "Analytics", shows how well the model works and what the dataset lo
 - Whether the launch wizard offers an IAM role for the instance (the menus for Security Groups, Elastic IPs and Volumes exist). Also whether credits cover the public IP and the disk: after the first day, Billing, Cost by project should show "Credits remaining" down by about $0.80.
 - The credit expiry date.
 - The first run of the `docker` CI job on GitHub (it ran locally and in a clean Linux container only for the backend job).
+
+## Step 22: Deployment, phase 3a of 5 (the server scripts, tested without AWS)
+
+**What this step is**
+- Everything needed to put the app on one AWS server, written and tested on the PC. Nothing was created in AWS.
+- Phase 3b (you, in the console, following `deploy/RUNBOOK.md`) uses these files. It has two stop points: before the server starts (it uses credits), and before the repository goes public.
+
+**What was built** (`deploy/`, plus `compose.prod.yaml`)
+- **`compose.prod.yaml`:** production settings on top of `compose.yaml`. Memory limits (1000 + 350 + 128 MB, for a 2 GB server). `web` and `api` run read-only, with all Linux capabilities dropped (`web` keeps only the one for ports 80 and 443) and no new privileges. Tested with the real stack: it starts, answers `/api/health` and runs a real detection, with the API at 540 of 1000 MiB.
+- **`release.sh` (your PC):** builds both images for amd64, pushes them to ECR, and uploads a small "bundle" (compose files and these scripts) to S3 with its checksum. It refuses to run unless you are on `main`, with nothing uncommitted, at the same commit as GitHub's `main` (the one CI tested). The tag is the 12-character commit id.
+- **`upload-model.sh` (your PC):** uploads the weights with their SHA-256.
+- **`surface-deploy <tag>` (server):** a small, stable first stage. It downloads the bundle, checks its checksum and refuses paths that climb out of the folder, then hands over to the bundle's own `apply-release.sh`. So a release can change how it deploys without anyone updating the server.
+- **`apply-release.sh`:** one deploy at a time (a lock). It writes the `.env` from Parameter Store, logs in to ECR, downloads the weights and checks them against their checksum, pulls the images, starts them, and waits until the API is healthy **and the model is loaded**. If that fails it goes back to the previous release's images. It never builds anything on the server. It does not undo database migrations (migrations must stay additive).
+- **`render-env.sh`:** the only place secrets are written: a file only root can read. Only whitelisted names are accepted, and a value with characters like `$`, quotes or spaces is refused, so a value can never become a command.
+- **`server-setup.sh`:** one-time setup of Amazon Linux 2023: Docker, Docker Compose **v2.39.4** (pinned, with its published SHA-256, the same version the scripts are tested with), 2 GB swap, automatic security updates, log rotation, the deploy command and the backup timer. It has a `--dry-run` and refuses other systems.
+- **`backup.sh` + systemd timer, `restore.sh`:** a nightly `pg_dump` to S3 (a tiny dump is refused). `restore.sh check` restores the newest backup into a temporary database and compares it with the live one. `restore.sh replace` replaces the live data and needs a long confirmation flag.
+- **`iam/`:** least-privilege policies as files (server role, image-pusher user, TLS-only bucket policy, lifecycle rules) and `render-policy.sh`, which fills in the placeholders so you cannot mistype an account number.
+- **`RUNBOOK.md`:** every console step in order, everyday operations, troubleshooting, teardown.
+
+**How it was tested**
+- `deploy/tests/run.sh`: 75 checks of the real scripts on **Amazon Linux 2023** (a container), with a fake `aws`, `docker` and `curl`. It covers: a normal deploy, a second deploy that does not download the weights again, a release that never becomes healthy (it goes back), weights with a wrong checksum, two deploys at once, a tampered bundle, an unsafe bundle, the Region found from the metadata service, the setup dry run on the wrong OS or an ARM machine, a backup and a failed backup, the policy helper, and the whole round trip `release.sh` then `surface-deploy`.
+- I broke the scripts on purpose, eight ways (no rollback, no checksum check, no value check, no path check, no lock, a world-readable `.env`, and so on). The tests failed every time.
+- `deploy/tests/backup-restore-integration.sh`: a real backup of a real PostgreSQL 17, a restore into a scratch database, the live data destroyed, then restored: same row counts, same content, foreign keys intact. Only S3 is faked. CI runs it on every push.
+- `tests/test_deploy_files.py` (Python): the IAM policies have no wildcard actions, the server cannot push images or write to the app bucket, the pusher can only push to the two repositories, hardening and memory limits stay in `compose.prod.yaml`, every variable `compose.yaml` needs is written by `render-env.sh`, files have Unix line endings, no account number or key is in the files.
+- `shellcheck` is clean. CI has a new `shell` job (shellcheck and `run.sh` on Amazon Linux), and the `docker` job now runs the production settings and the backup and restore test.
+- Full Python suite: 197 passed (15 skipped on Windows: the `bash -n` syntax checks run on Linux in CI).
+
+**Bugs found while testing**
+- A real race in the unsafe-path check: `tar -tzf | grep -q` under `pipefail` can report failure when `grep` quits early, so an unsafe bundle could have slipped through. Fixed by capturing the list first. (shellcheck found it.)
+- The scripts relied on the AWS CLI knowing its Region. On the server they now ask the metadata service, and a test covers it.
+- The runbook order: the DNS record must exist before the first start, or Caddy's certificate requests fail repeatedly and Let's Encrypt can block the domain for an hour.
+- Windows does not keep Linux "executable" flags in a tar file, so no script relies on them: everything is run as `bash <script>`.
+- In the PowerShell terminal `bash` is the WSL launcher and fails. The scripts must run from Git Bash (the runbook says so).
+
+**Not checked yet** (only possible in phase 3b)
+- The real AWS side: that the simplified IAM lets us create the role, the user and the key; that credits cover the IP address and the disk; Session Manager; Let's Encrypt for the real domain (HTTPS is tested locally only up to the port).
+- Docker Compose v2.39.4 and the Docker package on a real Amazon Linux server: the setup was tested as a dry run and its logic in a container, not by running Docker inside it.
+- Real speed and memory on a `t3.small`.
+
+**First run on GitHub: two checks failed (`shell` and `docker`), both were bugs in my tests, not in the deploy scripts**
+- `shell`: my fake `aws`, `docker` and `curl` were not executable on GitHub. Windows does not record the executable flag in Git, so a file checked out on Linux has none. On the PC, Docker Desktop makes every file look executable, which hid it. I reproduced it by running the tests on files with mode 644 (12 of them failed), then made the tests copy the fakes and `chmod +x` them themselves.
+- `docker`: the backup and restore test had the same problem with its fake `aws`. It also did not set a Region: after I made the scripts find the Region themselves (from the metadata service), I did not re-run that test, so on a runner with no metadata service `backup.sh` stopped. I fixed both and re-ran the CI step from a Linux container, with 644 files, against a stack started the way CI starts it.
+- The lesson, now in the run-tests skill: after changing any script, run BOTH deploy tests again (`run.sh` and the backup and restore test), and try them on files without the executable bit. All scripts are called as `bash <script>`, so none needs the flag.

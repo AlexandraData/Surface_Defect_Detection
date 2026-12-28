@@ -17,6 +17,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs only level 1 plus the frontend 
 
 After changing `backend/db.py` or a query, also run level 1 on PostgreSQL (the server's database): start the throwaway container from the README's Tests section and set `TEST_DATABASE_URL`. CI does both. After changing a model, add an Alembic migration (a test fails if they differ).
 
+After changing anything in `deploy/` (the server scripts, `compose.prod.yaml`, the IAM files), run the deploy tests and the linter, and add a test for what you changed:
+`docker run --rm -v "$PWD:/src:ro" amazonlinux:2023 bash /src/deploy/tests/run.sh`, then `shellcheck -x -P SCRIPTDIR -s bash <files>` (CI runs it on all of them), then `pytest tests/test_deploy_files.py`. The backup and restore test needs the Docker stack running (see the comment at the top of `deploy/tests/backup-restore-integration.sh`). Never run the deploy scripts against a real server just to test them: the fakes in `deploy/tests/stubs/` exist for that. After ANY change to a script, run both deploy tests again (`run.sh` and the backup and restore test): one of them can break silently when the other is re-run alone. Files from GitHub and from Windows have no executable flag, so tests must `chmod +x` what they call by name, and scripts are run as `bash <script>`.
+
 Rules for the Python tests:
 - They must never spend money or touch real data. `tests/conftest.py` gives every test a throwaway database and a stubbed Claude, and refuses to build a real client. Do not work around that. To test the logic of `ai.ask_claude`, use the `real_ask_claude` fixture with a fake client.
 - Put new tests next to the matching file in `tests/`. Use the helpers in `tests/helpers.py` and the fixtures in `tests/conftest.py`.

@@ -104,6 +104,15 @@ The same three parts the server will run, on your PC: **web** (Caddy: the built 
 - **Security headers** (including a Content-Security-Policy that only allows the page's own scripts and connections) are set in `deploy/Caddyfile`. Uploads over 6 MB are cut off there; the API itself allows 5 MB.
 - **Browser tests against this stack:** `E2E_BASE_URL=http://localhost:8080 E2E_API_URL=http://localhost:8080/api E2E_SKIP_PAID=1 npm run e2e` in `frontend/`. Their cleanup step only knows the local SQLite file, so the test rows stay in the Docker database. That is harmless on your PC: `docker compose down -v` deletes it. Never point these tests at a server.
 
+## Deploying to AWS
+
+The plan is one small server (EC2 `t3.small`, Amazon Linux 2023, Region Stockholm): Caddy (website, HTTPS), the API and PostgreSQL in Docker, with images in ECR, weights and backups in S3, secrets in Parameter Store, and access only through Session Manager (no SSH).
+
+- **Everything is in [deploy/](deploy/)**, and the step-by-step guide for the AWS console is [deploy/RUNBOOK.md](deploy/RUNBOOK.md).
+- **On your PC** (in Git Bash): `bash deploy/release.sh` builds the images, pushes them and uploads a release bundle. It only works from a clean `main` that matches GitHub. **On the server:** `sudo surface-deploy <tag>`. A release that does not become healthy is rolled back by itself.
+- **Backups** go to S3 every night; `restore.sh check` proves one restores.
+- **The scripts are tested** without AWS: `docker run --rm -v "$PWD:/src:ro" amazonlinux:2023 bash /src/deploy/tests/run.sh`, and a real backup and restore on PostgreSQL (`deploy/tests/backup-restore-integration.sh`). CI runs both.
+
 ## Model & data page
 
 The third tab ("Model & data") shows how well the model works and what the dataset looks like. A menu on the left jumps to each section. Every chart has its numbers in a table underneath, and one filter row at the top ("Focus on") switches the class-specific charts and fades the other classes in the rest.

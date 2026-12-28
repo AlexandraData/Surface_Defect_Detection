@@ -1,0 +1,41 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EcrLogin",
+      "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken",
+      "Resource": "*"
+    },
+    {
+      "Sid": "EcrPushOnlyTheTwoRepositories",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:InitiateLayerUpload",
+        "ecr:UploadLayerPart",
+        "ecr:CompleteLayerUpload",
+        "ecr:PutImage"
+      ],
+      "Resource": [
+        "arn:aws:ecr:<REGION>:<ACCOUNT_ID>:repository/surface-api",
+        "arn:aws:ecr:<REGION>:<ACCOUNT_ID>:repository/surface-web"
+      ]
+    },
+    {
+      "Sid": "UploadWeightsAndReleases",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": [
+        "arn:aws:s3:::<APP_BUCKET>/models/*",
+        "arn:aws:s3:::<APP_BUCKET>/releases/*"
+      ]
+    },
+    {
+      "Sid": "ReadTheBucketNameOnly",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:aws:ssm:<REGION>:<ACCOUNT_ID>:parameter/surface/APP_BUCKET"
+    }
+  ]
+}
