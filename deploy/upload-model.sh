@@ -12,7 +12,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 cd "$(git rev-parse --show-toplevel)"
 [[ -f "$FILE" ]] || die "$FILE not found"
 export AWS_PROFILE="$PROFILE" AWS_DEFAULT_REGION="$REGION"
-app_bucket="$(aws ssm get-parameter --name /surface/APP_BUCKET --query Parameter.Value --output text)" || die "cannot read /surface/APP_BUCKET"
+app_bucket="$(MSYS_NO_PATHCONV=1 aws ssm get-parameter --name /surface/APP_BUCKET --query Parameter.Value --output text)" || die "cannot read /surface/APP_BUCKET"
 
 sum="$(sha256sum "$FILE" | cut -d' ' -f1)"
 tmp="$(mktemp)"
