@@ -29,7 +29,7 @@ TAG="$(git rev-parse --short=12 HEAD)"
 export AWS_PROFILE="$PROFILE" AWS_DEFAULT_REGION="$REGION"
 account="$(aws sts get-caller-identity --query Account --output text)" || die "cannot sign in with the AWS profile '$PROFILE' (see deploy/RUNBOOK.md, step 6)"
 registry="$account.dkr.ecr.$REGION.amazonaws.com"
-app_bucket="$(aws ssm get-parameter --name /surface/APP_BUCKET --query Parameter.Value --output text)" || die "cannot read /surface/APP_BUCKET (Parameter Store, step 7 of the runbook)"
+app_bucket="$(MSYS_NO_PATHCONV=1 aws ssm get-parameter --name /surface/APP_BUCKET --query Parameter.Value --output text)" || die "cannot read /surface/APP_BUCKET (Parameter Store, step 7 of the runbook)"
 say "release $TAG  ->  $registry  and  s3://$app_bucket/releases/"
 
 api="$registry/surface-api:$TAG"
