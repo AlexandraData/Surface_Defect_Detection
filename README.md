@@ -184,7 +184,7 @@ Limits keep a public deployment from being abused or from costing too much. They
 - **Daily budget:** once the paid AI calls (chat and summaries) have cost `DAILY_BUDGET_USD` today (default $1.00, UTC day), the AI features pause until tomorrow. Detection keeps working.
 - **Saved chats:** at most 50 per browser.
 - **Over a limit:** HTTP 429 (rate limit) or 503 (daily budget), with a clear message and a `Retry-After` header.
-- **See the spending:** `.venv\Scripts\python -m backend.usage_report` prints requests, tokens and cost for today and the last 7 days.
+- **See the spending:** `.venv\Scripts\python -m backend.usage_report` prints requests, tokens and cost per day, the average cost of a chat message and the number of visitors (counts only). On the server: `sudo bash /opt/surface/current/deploy/usage.sh`.
 - **Behind a proxy (AWS):** set `TRUST_PROXY_HEADERS=1` only when the app sits behind exactly one trusted load balancer, so the real client IP is read from `X-Forwarded-For`. Also set `IP_HASH_SALT` to a secret value (IPs are stored only as salted hashes, and usage records are deleted after 30 days).
 
 ### Saved chats and stored results (database)

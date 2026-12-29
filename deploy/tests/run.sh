@@ -157,6 +157,13 @@ rm -rf "$FAKE_DIR/s3/bak-bkt"; printf 'tiny' > "$FAKE_DIR/pgdump_content"
 check "a tiny (failed) dump is refused" bash -c "! bash '$SRC/deploy/backup.sh' 2>/dev/null"
 check "  and nothing is uploaded" bash -c "[[ ! -d '$FAKE_DIR/s3/bak-bkt' ]]"
 
+echo "== usage.sh"
+new_world
+check "refuses to run before any release is deployed" fails_with "no release is deployed yet" bash "$SRC/deploy/usage.sh"
+publish t9; deploy t9 >/dev/null 2>&1
+: > "$FAKE_DIR/docker.log"
+check "runs the report inside the api container" bash -c "bash '$SRC/deploy/usage.sh' 2>/dev/null && grep -q 'compose exec tag=t9 -T api python -m backend.usage_report' '$FAKE_DIR/docker.log'"
+
 echo "== the server finds its own Region (as an EC2 server does, from its metadata service)"
 new_world; publish t9
 unset AWS_REGION AWS_DEFAULT_REGION

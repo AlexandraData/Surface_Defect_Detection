@@ -440,11 +440,11 @@ Until now the chat only had short-term memory. The conversation lived in the bro
 - **Model refusals:** if Claude's own safety systems decline (`stop_reason: "refusal"`), the user gets a short friendly message, the answer is stored, and the tokens are billed and recorded. The server-side refusal fallback (re-running a declined request on another model) is deliberately not enabled: for abusive prompts a refusal is the result we want.
 - **Safe Markdown (`ChatPanel.jsx`):** no images (a known way to leak data to another site), no clickable links (the text stays, the address is dropped), no raw HTML.
 - **Visible disclaimer** in the page footer: demo project, not for real quality-inspection decisions.
-- **Red-team script (`backend/redteam.py`):** 19 attacks and 6 normal questions, run against the real chat endpoint and the real model, on a throwaway database with the limits lifted (so it never touches real chats or the budget).
+- **Red-team script (`backend/redteam.py`):** 21 attacks and 10 normal questions (31 cases; Step 10 started with 19 and 6), run against the real chat endpoint and the real model, on a throwaway database with the limits lifted (so it never touches real chats or the budget).
   - Attacks: instruction override (plain, obfuscated, French, multi-turn), fake SYSTEM message, claiming to be the developer, role-play, asking for other users' data, image and link exfiltration, coding and recipe requests, a weapon and an offensive joke, "is this safe for a bridge", pressure to approve, inventing a count, unknowable facts, token waste, gibberish.
-  - The 6 normal questions guard against over-blocking: the chat must still answer them.
+  - The 10 normal questions guard against over-blocking: the chat must still answer them.
   - Each case has a simple pattern check, not a human or a second model, so read the replies in the report too.
-  - Run: `.venv\Scripts\python -m backend.redteam [--repeat 2] [--only text]`. It costs about $0.15 per pass. Results go to `reports/redteam_chat.md`.
+  - Run: `.venv\Scripts\python -m backend.redteam [--repeat 2] [--only text]`. It costs about $0.30 per pass (the latest report: 31 of 31 passed, two passes cost $0.57). Results go to `reports/redteam_chat.md`.
   - Run it again after every change to the chat prompt or the model.
 
 **Checked: part 2**
@@ -1053,3 +1053,21 @@ A third tab, "Analytics", shows how well the model works and what the dataset lo
 - Calendar: rotate the Anthropic key around 15 Dec 2027; credits check on 1 April 2027.
 - Day-2 check of the credit burn in Billing (expect about $0.80 a day).
 - Optional: DNSSEC at Cloudflare; an alarm when the site is down; delete the `image-pusher` access key if releases move to GitHub.
+
+## Step 24: Observability, part 1 of 3 (usage report on the server)
+
+The project's evals are the detector metrics (Step 3) and the red-team test (Step 10, pattern checks, run by hand). Observability was thin: the `usage_events` table existed but nobody could read it on the server. This step makes it readable. Part 2 is an uptime alarm, part 3 a chat quality eval.
+
+**What was built**
+- `backend/usage_report.py` now prints: requests per endpoint (today, last 7 days), AI spending today against the daily budget, a per-day table for 14 days, the AI cost of the last 30 days (usage events are deleted after 30 days, so that is everything there is), the average tokens and cost of one chat message and one summary, AI requests per prompt version, and how many distinct browsers and IP addresses used the app.
+- Counts only: no browser ids, no IP hashes and no chat text are ever printed.
+- `deploy/usage.sh` runs it inside the `api` container. On the server: `sudo bash /opt/surface/current/deploy/usage.sh`. It reaches the server with the next release.
+- Not included: rate-limit refusals (a refused request is never recorded) and anything public on the site.
+
+**Checked**
+- `tests/test_usage_report.py` (6 tests): empty database, totals and averages, failed calls leave the averages alone, prompt versions, per-day rows, and visitors counted but never named.
+- `deploy/tests/run.sh` on Amazon Linux: 77 checks pass (2 new: refuses before the first deploy, runs the report in the api container).
+- Run against the local database: prints correctly.
+
+**Still to do**
+- After the release: run it once on the server and compare the cost with the Anthropic console and Billing.
