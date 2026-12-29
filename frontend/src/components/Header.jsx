@@ -7,22 +7,8 @@ const PAGES = [
   { to: '/analytics', label: 'Model & data' },
 ]
 
-// Dark title bar: name, page tabs, and a pill showing whether the API and the model are ready.
-export default function Header({ health }) {
-  let state = 'wait'
-  let label = 'Checking API...'
-
-  if (health === 'down') {
-    state = 'down'
-    label = 'API not reachable'
-  } else if (health && !health.model_loaded) {
-    state = 'down'
-    label = 'API up, model not loaded'
-  } else if (health) {
-    state = 'ok'
-    label = `Model ready · ${health.device === 'cuda' ? 'GPU' : 'CPU'}`
-  }
-
+// Dark title bar: name and page tabs.
+export default function Header() {
   return (
     <header className="bg-steel text-white">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-9 gap-y-1 px-4 sm:px-7 lg:h-16 lg:flex-nowrap">
@@ -39,11 +25,6 @@ export default function Header({ health }) {
           </div>
         </div>
 
-        <div className="ml-auto flex items-center gap-2 rounded-full border border-steel-3 bg-steel-2 px-3 py-1.5 pt-1.5 text-[12.5px] text-[#c9d0d8] max-lg:mt-3 lg:order-last">
-          <span className={`status-dot ${state}`} />
-          {label}
-        </div>
-
         <nav aria-label="Pages" className="flex w-full gap-1 overflow-x-auto lg:h-full lg:w-auto">
           {PAGES.map((page) => (
             <NavLink
@@ -51,7 +32,7 @@ export default function Header({ health }) {
               to={page.to}
               end={page.to === '/'} /* "/" must match exactly; "/chat" also covers /chat/<id> */
               className={({ isActive }) =>
-                `flex h-12 items-center whitespace-nowrap border-b-2 px-4 text-[13.5px] font-medium lg:h-full ${
+                `flex h-12 items-center whitespace-nowrap border-b-4 px-4 text-[13.5px] font-medium lg:h-full ${
                   isActive ? 'border-white text-white' : 'border-transparent text-[#aeb6c0] hover:text-white'
                 }`
               }

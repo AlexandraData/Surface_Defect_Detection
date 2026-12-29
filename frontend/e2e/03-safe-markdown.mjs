@@ -34,7 +34,7 @@ await page.route('**/chat', (r) =>
 )
 
 await page.goto(BASE)
-await page.getByText('Model ready').waitFor({ timeout: 15000 })
+await page.getByRole('navigation', { name: 'Pages' }).waitFor({ timeout: 15000 })
 await page.getByRole('link', { name: 'Ask AI' }).click()
 await page.getByRole('button', { name: 'What is crazing?' }).click()
 await page.locator('.chat-markdown').first().waitFor({ timeout: 15000 })

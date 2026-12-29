@@ -9,12 +9,16 @@ const browser = await launch()
 const { page, problems } = await newSession(browser)
 
 await page.goto(BASE)
-await page.getByText('Model ready').waitFor({ timeout: 15000 })
+await page.getByRole('navigation', { name: 'Pages' }).waitFor({ timeout: 15000 })
 check('nav has all three pages', (await page.locator('nav a').allInnerTexts()).join('|') === 'Inspect|Ask AI|Model & data')
 check('detection tab active at /', await appears(activeTab(page, 'Inspect')))
 check('disclaimer footer is shown', (await page.locator('footer').innerText()).includes('t use either for real quality-inspection decisions'))
 const sourceLink = page.locator('footer a')
-check('the footer links to the source code, as the AGPL asks of a network service', (await sourceLink.count()) === 1 && (await sourceLink.innerText()).includes('AGPL-3.0') && /^https:\/\/github\.com\/[^/]+\/[^/]+$/.test(await sourceLink.getAttribute('href')) && (await sourceLink.getAttribute('rel')).includes('noopener'), await sourceLink.getAttribute('href'))
+check('the footer links to the source code (the AGPL asks a network service to offer it)', (await sourceLink.count()) === 1 && (await sourceLink.innerText()).trim() === 'Source code' && /^https:\/\/github\.com\/[^/]+\/[^/]+$/.test(await sourceLink.getAttribute('href')) && (await sourceLink.getAttribute('rel')).includes('noopener'), await sourceLink.getAttribute('href'))
+check('the footer sentence ends with the link text, without the license name', (await page.locator('footer').innerText()).trim().endsWith('decisions. Source code'))
+check('the header has no status chip', (await page.locator('header').innerText()).includes('Model ready') === false && (await page.locator('header .status-dot').count()) === 0)
+check('the active tab is underlined with a 4 px line', (await activeTab(page, 'Inspect').evaluate((el) => getComputedStyle(el).borderBottomWidth)) === '4px')
+check('the card at the bottom right is light grey (#8d8d8d)', (await page.getByRole('link', { name: /See how the model performs/ }).evaluate((el) => getComputedStyle(el).backgroundColor)) === 'rgb(141, 141, 141)')
 
 // Start screen: every number on it must equal what the API says
 const model = await (await fetch(`${API}/analytics/model`, { headers: testApiHeaders() })).json()
@@ -104,7 +108,7 @@ check('an unknown address redirects to /', true)
 // Phone
 await page.setViewportSize({ width: 390, height: 800 })
 await page.goto(BASE)
-await page.getByText('Model ready').waitFor()
+await page.getByRole('navigation', { name: 'Pages' }).waitFor()
 check('no sideways scroll at 390 px', !(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)))
 await page.screenshot({ path: path.join(SHOTS_DIR, '01_phone.png') })
 

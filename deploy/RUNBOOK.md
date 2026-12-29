@@ -14,6 +14,10 @@ features on your own: that cannot be undone.
 - **Use Git Bash for the scripts.** In VS Code: Terminal, New Terminal, pick **Git Bash** in the drop-down next to the `+`.
   In the PowerShell terminal `bash` is Microsoft's WSL launcher and does not work. From PowerShell you can also run
   `& "C:\Program Files\Git\bin\bash.exe" deploy/release.sh`.
+- **In Git Bash, a name that starts with `/` is rewritten into a Windows path** (`/surface/APP_BUCKET` becomes
+  `C:/Program Files/Git/surface/...`) and AWS answers AccessDenied for a parameter named `C`. The scripts already guard against it.
+  For a command you type yourself, put `MSYS_NO_PATHCONV=1` in front: `MSYS_NO_PATHCONV=1 aws ssm get-parameter --name /surface/APP_BUCKET ...`.
+- **If the terminal says `[200~bash: command not found`,** a paste marker came along with the pasted text. Press Ctrl+C and type or paste again.
 - **Never paste a secret into chat, a file in the repository or a screenshot.** That means the Anthropic key, the AWS access
   key and the passwords. You type them into the AWS console or into the `aws configure` prompt only.
 - **Names to choose now** (write them down, you will paste them several times). In Git Bash:
@@ -48,8 +52,10 @@ Only on `<BACKUP_BUCKET>`: Management, **Create lifecycle rule**: prefix `postgr
 delete incomplete uploads after 7 days (this is `deploy/iam/s3-lifecycle-backups.json`).
 
 ### 4. Two container repositories (ECR)
-ECR, Private registry, Repositories, **Create**, one named `surface-api` and one `surface-web`: tag immutability **on**,
-scan on push **on**. In each: Lifecycle policy, paste `deploy/iam/ecr-lifecycle-policy.json` (keeps the 5 newest images).
+ECR, Private registry, Repositories, **Create**, one named `surface-api` and one `surface-web`: tag mutability **Mutable**
+(so `release.sh` can be run again after a half-finished push), scan on push **on**, encryption AES-256. In each: Lifecycle policy,
+rule priority 1, Any, **Image count more than 5**, Expire (the form's default would delete images after 1 day: change it).
+This is `deploy/iam/ecr-lifecycle-policy.json`: it keeps the 5 newest images.
 
 ### 5. The server's role (no keys, ever)
 IAM, Roles, **Create role**: trusted entity AWS service, use case EC2, attach the managed policy
@@ -81,8 +87,11 @@ A value may only use letters, digits and `. _ : / @ + = , -`.
 | `/surface/APP_BUCKET` | String | your `<APP_BUCKET>` |
 | `/surface/BACKUP_BUCKET` | String | your `<BACKUP_BUCKET>` |
 
-The new Anthropic key: in the Anthropic console create a key named `surface-prod` and set a **monthly spend limit of about $15** on it.
-Do not reuse the key in your local `.env`.
+The new Anthropic key: in the Anthropic console create a **workspace** `surface-prod` (its geography, United States, cannot be changed
+later). Spend limits belong to a workspace, not to a key: Settings, Spend limits, pick the workspace, **monthly limit about $15**.
+Then create an API key `surface-prod-server` scoped to that workspace, with an expiry of at most one year, and put a calendar
+reminder two weeks before it. Do not reuse the key in your local `.env`.
+Check one parameter from Git Bash: `MSYS_NO_PATHCONV=1 aws ssm get-parameter --name /surface/APP_BUCKET --profile surface-defects --region eu-north-1 --query Parameter.Value --output text`.
 
 ### 8. Upload the weights, then build and publish the release
 From Git Bash, in the repository, on `main` with nothing uncommitted and `git pull` done:
@@ -106,6 +115,7 @@ Check: ECR shows an image in each repository, tagged with that 12-character tag.
    - Network: the default VPC, auto-assign public IP **enable**, security group `surface-web` (existing).
    - Storage: **30 GiB gp3**, **encrypted**.
    - Advanced details: IAM instance profile **`surface-server-role`**, Metadata version **V2 only**,
+     Metadata response hop limit **1** (containers cannot reach the server's AWS credentials),
      Credit specification **Standard**, Termination protection **Enable**.
 3. EC2, Elastic IPs, **Allocate**, then **Associate** it with the instance. Write the address down.
    (An address that is not attached still costs money. Do not leave one unattached.)
@@ -169,6 +179,9 @@ All server commands run in a Session Manager shell. `D` below is
 | Session Manager button is grey | The role is not attached, or the agent has not registered yet. Wait 5 minutes, check EC2, Actions, Security, Modify IAM role. |
 | `surface-deploy` says the release was not found | `release.sh` did not finish. Run it again and use the tag it prints. |
 | `surface-deploy` fails at "Parameter Store" | A parameter is missing or has a character that is not allowed. The message names it. |
+| `release.sh` pushes the layers, then `403 Forbidden` on a `HEAD` request to `.../manifests/sha256:...` | `image-pusher` lacks `ecr:BatchGetImage` (docker checks the manifest before it pushes it). Add it from `deploy/iam/image-pusher-policy.json`. |
+| `release.sh`: "there are uncommitted changes" | By design: commit through a pull request, merge, `git pull`, run it again. |
+| `aws ssm get-parameter` from Git Bash says AccessDenied on `parameter/C` | Git Bash rewrote the `/surface/...` name. Put `MSYS_NO_PATHCONV=1` in front. |
 | Weights do not match their checksum | Run `bash deploy/upload-model.sh` again, then deploy. |
 | The site shows a certificate warning | The DNS record is missing or wrong, or port 80 is closed. `D logs --tail 50 web`. Fix DNS first. |
 | `/api/health` says `model_loaded: false` | The weights are missing: `ls -l /opt/surface/models`. Deploy again. |

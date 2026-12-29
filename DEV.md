@@ -929,7 +929,7 @@ A third tab, "Analytics", shows how well the model works and what the dataset lo
 ## Step 21: Deployment, phase 2 of 5 (securing the AWS account) and the license
 
 **The license (done in this step)**
-- **AGPL-3.0** for the public repository: `LICENSE` (the official text from gnu.org), a README "License" section, and a "Source code (AGPL-3.0)" link in the website footer (a test checks it).
+- **AGPL-3.0** for the public repository: `LICENSE` (the official text from gnu.org), a README "License" section, and a "Source code" link in the website footer (a test checks it; the footer first said "Source code (AGPL-3.0)", shortened in Step 23).
 - Why: YOLO11 is AGPL-3.0 (the weights too, by default), and the AGPL asks that a network service offers its source to the people using it. The footer link is that offer.
 - Ultralytics reads this as covering the whole service: the app, the Dockerfiles, the configuration and, where applicable, the weights. This is the vendor's reading, not legal advice.
 - Still open: the repository is private until launch (make it public then, after a last look at the files and the Git history). Whether to publish the trained weights as a release asset is undecided. It would also let CI run the browser tests.
@@ -1012,3 +1012,44 @@ A third tab, "Analytics", shows how well the model works and what the dataset lo
 - `shell`: my fake `aws`, `docker` and `curl` were not executable on GitHub. Windows does not record the executable flag in Git, so a file checked out on Linux has none. On the PC, Docker Desktop makes every file look executable, which hid it. I reproduced it by running the tests on files with mode 644 (12 of them failed), then made the tests copy the fakes and `chmod +x` them themselves.
 - `docker`: the backup and restore test had the same problem with its fake `aws`. It also did not set a Region: after I made the scripts find the Region themselves (from the metadata service), I did not re-run that test, so on a runner with no metadata service `backup.sh` stopped. I fixed both and re-ran the CI step from a Linux container, with 644 files, against a stack started the way CI starts it.
 - The lesson, now in the run-tests skill: after changing any script, run BOTH deploy tests again (`run.sh` and the backup and restore test), and try them on files without the executable bit. All scripts are called as `bash <script>`, so none needs the flag.
+
+## Step 23: Deployment, phase 3b of 5 (the app is live on AWS)
+
+**Result (2026-12-28 and 29):** https://surfacedefects.dev is live on one `t3.small` in Stockholm. HTTPS works, `/api/health` reports `model_loaded: true`, a detection, a real Claude summary and chat all work, and chats survive a page reload and a server reboot.
+
+**What was created** (names with random parts are in the AWS console, not here)
+- **Domain:** `surfacedefects.dev` at Cloudflare ($8.20 the first year, $12.20 renewal on 28 Dec 2027, auto-renew on, WHOIS privacy on). One `A` record to the server's Elastic IP, "DNS only" (grey cloud) so Caddy can get its own certificate. No ICANN verification email was needed: the status is Active.
+- **S3:** two private buckets (app: weights and release bundles; backup: nightly dumps, deleted after 30 days). Public access blocked, SSE-S3, a bucket policy that refuses plain HTTP.
+- **ECR:** `surface-api` and `surface-web`, tags mutable, scan on push, lifecycle keeps the 5 newest images.
+- **IAM:** role `surface-server-role` (can pull images, read the app bucket and `/surface/*`, write only `postgres/` in the backup bucket) and user `image-pusher` (can push to the two repositories, upload `models/` and `releases/`, read one parameter). The access key is on the PC only, profile `surface-defects`.
+- **Parameter Store:** seven `/surface/*` parameters (three SecureString). The default KMS key was enough: no extra `kms:Decrypt` line was needed.
+- **Anthropic:** workspace `surface-prod` with a $15 monthly limit and a server-only key that expires on 31 Dec 2027.
+- **Server:** security group with ports 80 and 443 only (no SSH, no key pair), Amazon Linux 2023 x86, 30 GiB encrypted gp3, IMDSv2 only with hop limit 1, termination protection, standard CPU credits, an Elastic IP. Access is through Session Manager.
+
+**Release and checks**
+- `upload-model.sh`, then `release.sh` (tag = commit id), then on the server `server-setup.sh` and `surface-deploy`. First deploy took under 3 minutes: "running and healthy".
+- Before the repository was made public, all 14 commits were scanned: no keys, no `.env`, no account number or email, no large files (commits use the GitHub noreply address).
+- On the server with the model loaded: 857 MB used of 1909 MB, swap untouched.
+- Backup: a manual run uploaded a dump; `restore.sh check` restored it and the row counts matched the live database. The reboot test passed.
+
+**Bugs found on the real systems (all fixed, runbook updated)**
+- Git Bash rewrote `/surface/APP_BUCKET` into a Windows path, so the AWS CLI asked for a parameter named `C`. `release.sh` and `upload-model.sh` would have failed the same way. They now set `MSYS_NO_PATHCONV=1` for that call.
+- `release.sh` pushed all image layers, then got `403` on the manifest `HEAD` request: `image-pusher` needed `ecr:BatchGetImage`. Added (still only for the two repositories) and the policy test updated.
+- The ECR lifecycle form's default rule would have deleted images after 1 day: changed to "image count more than 5".
+- A pasted command picked up a terminal paste marker (`[200~`): retype it.
+- `release.sh` correctly refused to run with uncommitted changes (a policy fix had to go through a pull request first).
+
+**Small interface changes after the first look at the live site** (checked on the PC before deploying)
+- The footer reads "... Source code" (the link text no longer says AGPL-3.0). The header's "Model ready · CPU" chip is gone, so nothing in the header shows when the API is down (each page still shows its own error). The active tab's line is 4 px instead of 2. The "See how the model performs" card is light grey (#8d8d8d). Chat history subtitles no longer show the time (`2 detections`, `no image`).
+- Browser tests updated: they waited for the chip, so they now wait for the page menu; the footer, sidebar and header checks are exact, and new checks cover the tab line, the card colour and the missing chip. All pass.
+- These reach the public site only with the next `release.sh` and `surface-deploy`.
+
+**Decisions**
+- Stay on the Free plan. About $0.80 a day against $100 of credits: decide on upgrading around 1 April 2027.
+- The Anthropic workspace is in the United States and cannot be moved, so chat text is processed there (the README says so).
+- Deploys stay manual (PC: `release.sh`, server: `surface-deploy`). Phase 5 (deploy from GitHub) needs an IAM identity provider that the simplified IAM does not show.
+
+**Still to do**
+- Calendar: rotate the Anthropic key around 15 Dec 2027; credits check on 1 April 2027.
+- Day-2 check of the credit burn in Billing (expect about $0.80 a day).
+- Optional: DNSSEC at Cloudflare; an alarm when the site is down; delete the `image-pusher` access key if releases move to GitHub.
