@@ -2,6 +2,8 @@
 
 Detecting steel surface defects (6 classes) on the NEU-DET dataset using YOLO.
 
+**Live demo: https://surfacedefects.dev** (a demo project: the detector misses defects and the AI text can be wrong).
+
 Classes: crazing, inclusion, patches, pitted_surface, rolled-in_scale, scratches.
 
 ## Project structure
@@ -106,7 +108,7 @@ The same three parts the server will run, on your PC: **web** (Caddy: the built 
 
 ## Deploying to AWS
 
-The plan is one small server (EC2 `t3.small`, Amazon Linux 2023, Region Stockholm): Caddy (website, HTTPS), the API and PostgreSQL in Docker, with images in ECR, weights and backups in S3, secrets in Parameter Store, and access only through Session Manager (no SSH).
+It is running this way at https://surfacedefects.dev: one small server (EC2 `t3.small`, Amazon Linux 2023, Region Stockholm): Caddy (website, HTTPS), the API and PostgreSQL in Docker, with images in ECR, weights and backups in S3, secrets in Parameter Store, and access only through Session Manager (no SSH).
 
 - **Everything is in [deploy/](deploy/)**, and the step-by-step guide for the AWS console is [deploy/RUNBOOK.md](deploy/RUNBOOK.md).
 - **On your PC** (in Git Bash): `bash deploy/release.sh` builds the images, pushes them and uploads a release bundle. It only works from a clean `main` that matches GitHub. **On the server:** `sudo surface-deploy <tag>`. A release that does not become healthy is rolled back by itself.
@@ -167,6 +169,7 @@ The text the AI is told lives in plain files, not in Python code:
 - **Safe display:** Claude's answers are shown without images, links or raw HTML.
 - **A red-team test** tries 21 attacks and 10 normal questions against the real model: `.venv\Scripts\python -m backend.redteam` (about $0.28 per pass). The latest results are in [reports/redteam_chat.md](reports/redteam_chat.md). Run it again after any change to the chat prompt or model.
 - **A demo disclaimer** is shown on every page: the detector misses defects and the AI text can be wrong, so neither is for real inspection decisions.
+- **Privacy:** images are never stored (only the detector's results). Chat text and the detector's results for a chat are sent to Anthropic's Claude API to write the answer; the live demo uses an Anthropic workspace in the United States. Chats are kept on the server for 90 days. Do not type personal information.
 
 ### Usage limits
 
@@ -238,4 +241,4 @@ This project is released under the **GNU Affero General Public License v3.0** (A
 
 ## Status
 
-Done: dataset, training, evaluation, prediction, backend API, frontend, MCP server, AI summary, AI chat and its memory (saved chats, stored results). Main open improvement: `crazing` recall (see DEV.md for ideas). Not done yet: deployment (see the checklist at the end of Step 10 in DEV.md).
+Done: dataset, training, evaluation, prediction, backend API, frontend, MCP server, AI summary, AI chat and its memory (saved chats, stored results). Main open improvement: `crazing` recall (see DEV.md for ideas). Deployed on AWS (Steps 20 to 23 in DEV.md). Not done yet: automatic deploys from GitHub, and an alarm when the site is down.

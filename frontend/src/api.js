@@ -37,12 +37,6 @@ async function request(path, { method = 'GET', json, body, timeoutMs } = {}) {
   return res.status === 204 ? null : res.json()
 }
 
-export async function getHealth() {
-  const res = await fetch(`${API_URL}/health`)
-  if (!res.ok) throw new Error('API not reachable')
-  return res.json()
-}
-
 // Sends the image to the backend. We ask for a low threshold (0.05) once and let the
 // slider filter on screen, so moving the slider never calls the server again.
 // The response includes analysis_id: the saved result, which a chat can be attached to.

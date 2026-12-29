@@ -10,14 +10,6 @@ function groupOf(iso) {
   return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : 'Earlier'
 }
 
-// Time for today's chats, a short date for older ones.
-function whenOf(iso) {
-  const d = new Date(iso)
-  return groupOf(iso) === 'Today'
-    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString([], { day: 'numeric', month: 'short' })
-}
-
 // The tile in front of a chat: tinted with the colour of its most confident defect when it has an image
 // (the picture itself is never stored), a speech bubble when it has none.
 function Thumb({ item }) {
@@ -45,10 +37,9 @@ function Thumb({ item }) {
 }
 
 function detailsOf(item) {
-  const when = whenOf(item.updated_at)
-  if (!item.has_image) return `no image · ${when}`
+  if (!item.has_image) return 'no image'
   const n = item.detections.filter((d) => d.confidence >= CHAT_CONF).length
-  return `${n} ${n === 1 ? 'detection' : 'detections'} · ${when}`
+  return `${n} ${n === 1 ? 'detection' : 'detections'}`
 }
 
 // The history sidebar: new chat button, the saved chats (newest activity first, grouped by day) and,

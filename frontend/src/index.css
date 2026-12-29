@@ -50,31 +50,6 @@ body {
   background: #eff6ff;
 }
 
-/* API status light */
-.status-dot {
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 9999px;
-  display: inline-block;
-}
-
-.status-dot.ok {
-  background: #16a34a;
-  animation: pulse 2s ease-in-out infinite;
-}
-
-.status-dot.down {
-  background: #dc2626;
-}
-
-.status-dot.wait {
-  background: #94a3b8;
-}
-
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); }
-  50% { box-shadow: 0 0 0 5px rgba(22, 163, 74, 0); }
-}
 
 /* Loading spinner */
 .spinner {

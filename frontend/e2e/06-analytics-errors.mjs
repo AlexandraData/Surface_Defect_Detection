@@ -46,7 +46,7 @@ const expectedNoise = /ERR_|Failed to load|Failed to fetch|dynamically imported 
   const { page, problems } = await newSession(browser)
   await page.route(CHUNK, (r) => r.abort('connectionrefused'))
   await page.goto(BASE)
-  await page.getByText('Model ready').waitFor({ timeout: 15000 })
+  await page.getByRole('navigation', { name: 'Pages' }).waitFor({ timeout: 15000 })
   await page.getByRole('link', { name: 'Model & data' }).click()
   await page.getByRole('alert').filter({ hasText: 'could not be loaded' }).waitFor({ timeout: 15000 })
   check('charts code blocked: a message, and the header and tabs are still there (no blank page)', (await page.locator('header nav a').count()) === 3)
@@ -70,7 +70,7 @@ const expectedNoise = /ERR_|Failed to load|Failed to fetch|dynamically imported 
   const { page } = await newSession(browser)
   await page.route(CHUNK, () => {}) // never answered
   await page.goto(BASE)
-  await page.getByText('Model ready').waitFor({ timeout: 15000 })
+  await page.getByRole('navigation', { name: 'Pages' }).waitFor({ timeout: 15000 })
   await page.getByRole('link', { name: 'Model & data' }).click()
   check('charts code stuck: shows "Loading charts..." at first', await page.getByText('Loading charts...').waitFor({ timeout: 3000 }).then(() => true, () => false))
   await page.getByText('taking longer than expected').waitFor({ timeout: 20000 })

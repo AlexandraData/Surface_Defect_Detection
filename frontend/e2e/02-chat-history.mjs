@@ -15,7 +15,7 @@ const replies = (p) => p.locator('.chat-markdown')
 const userBubbles = (p) => p.locator('[data-testid="user-message"]')
 
 await page.goto(`${BASE}/`)
-await page.getByText('Model ready').waitFor({ timeout: 15000 })
+await page.getByRole('navigation', { name: 'Pages' }).waitFor({ timeout: 15000 })
 await page.getByRole('link', { name: 'Ask AI' }).click() // from "/" so that Back has somewhere to go
 await page.getByText(/No saved chats yet/).waitFor()
 await rememberClientId(page)

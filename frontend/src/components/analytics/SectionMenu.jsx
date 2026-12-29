@@ -36,9 +36,10 @@ export default function SectionMenu({ groups }) {
 
   return (
     <nav aria-label="Sections" className="flex gap-1.5 overflow-x-auto pb-1 lg:block lg:overflow-visible lg:pb-0">
-      {groups.map((g) => (
-        <div key={g.name} className="flex shrink-0 gap-1.5 lg:block">
-          <div className="mx-3 mb-1.5 mt-6 hidden text-[11px] font-semibold uppercase tracking-[0.6px] text-[#5e6773] first:mt-0 lg:block">{g.name}</div>
+      {groups.map((g, i) => (
+        // The gap above a group heading goes on the group itself (not "first:mt-0" on the heading: every heading is the first child of its own group).
+        <div key={g.name} className={`flex shrink-0 gap-1.5 lg:block ${i > 0 ? 'lg:mt-6' : ''}`}>
+          <div className="mx-3 mb-1.5 hidden text-[11px] font-semibold uppercase tracking-[0.6px] text-[#5e6773] lg:block">{g.name}</div>
           {g.items.map((item) => (
             <a
               key={item.id}

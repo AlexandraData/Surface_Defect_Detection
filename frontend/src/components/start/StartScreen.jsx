@@ -100,9 +100,9 @@ function KeyMetrics({ analytics }) {
         value={testImages ?? '-'}
         note={`unseen images · ${defects} defects`}
       />
-      <Link to="/analytics" className="col-span-2 flex flex-col justify-center rounded-xl border border-steel lg:col-span-1 bg-steel px-[18px] py-4 text-white hover:bg-steel-3">
+      <Link to="/analytics" className="col-span-2 flex flex-col justify-center rounded-xl border border-[#8d8d8d] lg:col-span-1 bg-[#8d8d8d] px-[18px] py-4 text-white hover:bg-[#7d7d7d]">
         <b className="text-[14.5px]">See how the model performs →</b>
-        <small className="mt-1 text-xs text-[#aeb6c0]">Per-class results, cut-off, training and dataset</small>
+        <small className="mt-1 text-xs text-white">Per-class results, cut-off, training and dataset</small>
       </Link>
     </div>
   )

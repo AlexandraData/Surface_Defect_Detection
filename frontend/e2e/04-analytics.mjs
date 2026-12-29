@@ -21,7 +21,7 @@ const requested = []
 page.on('request', (r) => requested.push(r.url()))
 
 await page.goto(BASE)
-await page.getByText('Model ready').waitFor({ timeout: 15000 })
+await page.getByRole('navigation', { name: 'Pages' }).waitFor({ timeout: 15000 })
 check('three tabs', (await page.locator('nav a').allInnerTexts()).join('|') === 'Inspect|Ask AI|Model & data')
 check('the charts code is not downloaded until the tab is opened', !requested.some((u) => /AnalyticsPage|recharts/i.test(u)))
 
@@ -113,6 +113,13 @@ await page.screenshot({ path: path.join(SHOTS_DIR, '04_analytics_full.png'), ful
 
 // Section menu: links scroll to their card, and the card in view is marked
 check('the section menu has the eight links', (await page.locator('nav[aria-label="Sections"] a').count()) === 8)
+const gapAboveDataset = await page.evaluate(() => {
+  const nav = document.querySelector('nav[aria-label="Sections"]')
+  const training = [...nav.querySelectorAll('a')].find((a) => a.textContent === 'Training').getBoundingClientRect()
+  const heading = [...nav.querySelectorAll('div')].find((d) => d.textContent === 'Dataset').getBoundingClientRect()
+  return heading.top - training.bottom
+})
+check('the DATASET heading has a clear gap above it (it is not stuck to "Training")', gapAboveDataset >= 16, `${gapAboveDataset}px`)
 check('Overview is marked at the top', (await page.locator('nav[aria-label="Sections"] a[aria-current]').innerText()) === 'Overview')
 await page.getByRole('link', { name: 'Training' }).click()
 await page.waitForFunction(() => document.getElementById('training').getBoundingClientRect().top < 200, null, { timeout: 5000 }).catch(() => {})
