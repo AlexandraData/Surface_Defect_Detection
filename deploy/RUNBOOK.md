@@ -167,6 +167,7 @@ All server commands run in a Session Manager shell. `D` below is
 | Read the logs | `D logs --tail 100 api` (or `web`, `db`) |
 | Change a setting or secret | Change the parameter in Parameter Store, then `sudo surface-deploy $(cat /opt/surface/current_tag)` |
 | Rotate the Anthropic key | New key in the Anthropic console, update `/surface/ANTHROPIC_API_KEY`, redeploy as above, delete the old key |
+| See the usage and the AI cost | `sudo bash /opt/surface/current/deploy/usage.sh` (counts only: requests, tokens, cost per day, visitors) |
 | Prove a backup works | `sudo bash /opt/surface/current/deploy/restore.sh check` |
 | Bring back lost data | `sudo bash /opt/surface/current/deploy/restore.sh replace postgres/<file>.dump --i-understand-this-overwrites-live-data` |
 | Stop paying for the server | EC2, Instance state, **Stop** (the disk and the Elastic IP still cost about $6 a month). Start it again the same way. |
